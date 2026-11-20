@@ -91,6 +91,7 @@ import {
   parseSubtaskLines,
   friendlyError,
 } from './workspace/shared';
+import { signInPath } from '../utils/safeNextPath';
 
 // ---------------------------------------------------------------------------
 // Component
@@ -1408,7 +1409,7 @@ const ProjectWorkspace = () => {
   const handleClaim = async (taskId) => {
     if (!user) {
       showToast('Sign in to claim a task. It will show on your profile.', 'warn');
-      navigate('/account');
+      navigate(signInPath(`${location.pathname}${location.search}`));
       return;
     }
     if (!projectUuid) {
@@ -1459,7 +1460,7 @@ const ProjectWorkspace = () => {
   const handleRequestJoin = async (taskId) => {
     if (!user) {
       showToast('Sign in to request joining a claim.', 'warn');
-      navigate('/account');
+      navigate(signInPath(`${location.pathname}${location.search}`));
       return;
     }
     const joinTask = tasks.find((t) => t.id === taskId);
@@ -1679,7 +1680,7 @@ const ProjectWorkspace = () => {
     if (!selectedTask || !projectUuid) return;
     if (!user) {
       showToast('Sign in to submit work for review.', 'warn');
-      navigate('/account');
+      navigate(signInPath(`${location.pathname}${location.search}`));
       return;
     }
     if (!isChecklistComplete(subtasksDraft)) {
@@ -1739,7 +1740,7 @@ const ProjectWorkspace = () => {
     if (!selectedTask || !projectUuid) return;
     if (!user) {
       showToast('Sign in to submit work for review.', 'warn');
-      navigate('/account');
+      navigate(signInPath(`${location.pathname}${location.search}`));
       return;
     }
     if (!isChecklistComplete(subtasksDraft)) {
@@ -1974,7 +1975,7 @@ const ProjectWorkspace = () => {
     if (!selectedTask || !projectUuid) return;
     if (!user) {
       showToast('Sign in to request scope help.', 'warn');
-      navigate('/account');
+      navigate(signInPath(`${location.pathname}${location.search}`));
       return;
     }
     setActionBusy(true);
@@ -2054,7 +2055,7 @@ const ProjectWorkspace = () => {
     } = await supabase.auth.getUser();
     if (!authUser) {
       showToast('Sign in to vote on ideas.', 'warn');
-      navigate('/account');
+      navigate(signInPath(`${location.pathname}${location.search}`));
       return;
     }
 

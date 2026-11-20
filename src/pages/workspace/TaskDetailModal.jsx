@@ -1073,7 +1073,7 @@ export default function TaskDetailModal({
                   <Button
                     size="sm"
                     onClick={() => handleClaim(selectedTask.id)}
-                    disabled={claimingId === selectedTask.id || !user}
+                    disabled={claimingId === selectedTask.id}
                   >
                     {claimingId === selectedTask.id
                       ? 'Claiming…'

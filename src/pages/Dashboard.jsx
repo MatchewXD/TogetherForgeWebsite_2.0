@@ -760,6 +760,13 @@ const Dashboard = () => {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
                 <Link
+                  to="/open-work"
+                  className="flex items-center gap-3 rounded-lg border border-white/10 px-4 py-3 text-sm text-text-secondary hover:border-neon-magenta hover:text-white transition-colors"
+                >
+                  <ListTodo className="w-4 h-4 text-neon-magenta shrink-0" />
+                  Find open tasks
+                </Link>
+                <Link
                   to="/projects"
                   className="flex items-center gap-3 rounded-lg border border-white/10 px-4 py-3 text-sm text-text-secondary hover:border-neon-magenta hover:text-white transition-colors"
                 >
@@ -989,9 +996,12 @@ const Dashboard = () => {
 
                   {claims.length === 0 ? (
                     <div className="text-sm text-text-secondary py-6 text-center border border-dashed border-neon-magenta/25 rounded-lg bg-neon-magenta/5">
-                      <p className="mb-3">No open claims yet.</p>
+                      <p className="mb-3">
+                        No open claims yet. Pick a task from an open board to
+                        get started.
+                      </p>
                       <Link
-                        to="/projects"
+                        to="/open-work"
                         className="btn-neon text-xs px-4 py-2 inline-flex"
                       >
                         FIND WORK
