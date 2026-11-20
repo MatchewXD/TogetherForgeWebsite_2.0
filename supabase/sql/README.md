@@ -367,6 +367,10 @@ supabase db query --linked -f supabase/sql/supabase_task_limit_bypass.sql
 
 `supabase_scale_prep.sql` adds database-backed rate limiting for Edge Functions (`edge_rate_limit_hit`, service role only), makes `record_traffic_heartbeat` cheap under many concurrent visitors, and indexes `ideas.created_at`. Re-runnable. Run after `supabase_traffic.sql`. The functions fall back to their in-memory limiter until this script is applied.
 
+## Launch traffic indexes (run on every project)
+
+`supabase_launch_traffic_indexes.sql` (Forge #185) indexes `activity_log (user_id, created_at)` for `list_my_activity()` and `open_question_replies (user_id, hidden_at)` for hidden-reply notices. Both run for every signed-in member on the 30 second notices refresh. Re-runnable, no data or behaviour change. Run on **staging first**, then production, outside a traffic spike (plain `create index` briefly blocks writes to those two tables).
+
 ## Launch prep (run on every project)
 
 `supabase_launch_prep.sql` removes direct browser inserts into `concern_reports` and `volunteer_applications` (the Edge Functions insert with the service role, so deploy `submit-concern-report` and `submit-volunteer-application` first), and adds the client error log (`log_client_error`, staff `get_client_errors`) behind the Moderator "Site errors" tab. Re-runnable.

@@ -10,6 +10,7 @@ import { CONDUCT_OPEN_STATUSES } from '../constants/conduct';
 import { OPEN_VOLUNTEER_STATUSES } from './volunteerService';
 import { OPEN_CONCERN_STATUSES } from './reportConcernService';
 import { tasksService } from './tasksService';
+import { EMPTY_STAFF_ATTENTION } from '../constants/staffAttention';
 
 const STAFF_ROLES = new Set([
   'founder',
@@ -18,18 +19,7 @@ const STAFF_ROLES = new Set([
   'project_lead',
 ]);
 
-export const EMPTY_STAFF_ATTENTION = {
-  suggestions: 0,
-  scope: 0,
-  reports: 0,
-  bugs: 0,
-  showcase: 0,
-  suggested: 0,
-  conduct: 0,
-  volunteers: 0,
-  concerns: 0,
-  total: 0,
-};
+export { EMPTY_STAFF_ATTENTION };
 
 function countOrZero(res) {
   if (res?.error) return 0;

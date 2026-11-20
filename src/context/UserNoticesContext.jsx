@@ -14,10 +14,6 @@ import {
 } from 'react';
 import { useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import tasksService from '../services/tasksService';
-import { taskSuggestionsService } from '../services/taskSuggestionsService';
-import { dashboardNoticesService } from '../services/dashboardNoticesService';
-import { openQuestionsService } from '../services/openQuestionsService';
 import {
   hasMemberNoticePin,
   hasStaffQueuePin,
@@ -29,10 +25,36 @@ import {
   rememberNoticeKeys,
   summarizeUserNotices,
 } from '../utils/userNotices';
-import {
-  EMPTY_STAFF_ATTENTION,
-  loadStaffAttentionCounts,
-} from '../services/staffAttentionService';
+import { EMPTY_STAFF_ATTENTION } from '../constants/staffAttention';
+
+/**
+ * The notice services are only needed for signed-in members, so they load on
+ * demand instead of shipping in the first bundle every visitor downloads.
+ */
+function loadNoticeServices() {
+  return Promise.all([
+    import('../services/tasksService'),
+    import('../services/taskSuggestionsService'),
+    import('../services/dashboardNoticesService'),
+    import('../services/openQuestionsService'),
+  ]).then(([tasks, suggestions, dashboard, questions]) => ({
+    tasksService: tasks.tasksService,
+    taskSuggestionsService: suggestions.taskSuggestionsService,
+    dashboardNoticesService: dashboard.dashboardNoticesService,
+    openQuestionsService: questions.openQuestionsService,
+  }));
+}
+
+async function loadStaffAttentionCounts(uid) {
+  const mod = await import('../services/staffAttentionService');
+  return mod.loadStaffAttentionCounts(uid);
+}
+
+/** Signed-in user id from the local session (no Auth server round trip). */
+async function currentUserId() {
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.user?.id || null;
+}
 
 const EMPTY = {
   joinRequests: false,
@@ -65,6 +87,12 @@ function filterLegacyClaimSplits(splits) {
 }
 
 async function loadNoticeItems() {
+  const {
+    tasksService,
+    taskSuggestionsService,
+    dashboardNoticesService,
+    openQuestionsService,
+  } = await loadNoticeServices();
   const [
     joinRequests,
     suggestions,
@@ -118,18 +146,23 @@ export function UserNoticesProvider({ children }) {
   const pathRef = useRef(location.pathname);
 
   const refresh = useCallback(async () => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    const uid = user?.id || null;
+    const uid = await currentUserId();
     if (!uid) {
       setFlags(EMPTY);
       return EMPTY;
     }
-    const [items, staffAttention] = await Promise.all([
-      loadNoticeItems(),
-      loadStaffAttentionCounts(uid),
-    ]);
+    let items;
+    let staffAttention;
+    try {
+      [items, staffAttention] = await Promise.all([
+        loadNoticeItems(),
+        loadStaffAttentionCounts(uid),
+      ]);
+    } catch (err) {
+      // e.g. a notice chunk missing right after a deploy: keep current pins
+      console.warn('[notices] refresh failed', err);
+      return flagsRef.current;
+    }
     const next = {
       ...summarizeUserNotices({
         ...items,
@@ -144,10 +177,7 @@ export function UserNoticesProvider({ children }) {
 
   const ingestItems = useCallback((items) => {
     void (async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      const uid = user?.id;
+      const uid = await currentUserId();
       if (!uid) return;
       const next = {
         ...summarizeUserNotices({
