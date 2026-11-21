@@ -178,9 +178,13 @@ schema snapshot and is out of date; trust `supabase/sql` instead.
 
 - **Every visitor:** `TrafficBeacon` calls the `record_traffic_heartbeat` RPC every 40s
   (`src/constants/traffic.js`). Keep it cheap; `supabase_scale_prep.sql` already throttled it.
-- **Realtime fan-out:** `Navbar.jsx` subscribes to `postgres_changes` on the whole `profiles` table
-  (no filter) and filters rows in the browser, so every connected client receives every profile
-  change. `UserNoticesContext.jsx` uses a per-user channel. Prefer filtered channels for new code.
+- **Realtime:** only signed-in members open a Realtime socket. `Navbar.jsx` subscribes to their own
+  `profiles` row (`id=eq.<uid>`) and `UserNoticesContext.jsx` to their own `dashboard_notices`.
+  Never add an unfiltered channel or one for signed-out visitors: each open socket counts against
+  the Supabase plan's concurrent Realtime connection limit.
+- **Signed-in notices poll:** `UserNoticesContext.jsx` refreshes every 30s and on each page change
+  (about 8 requests per refresh). Its services load on demand so they stay out of the first bundle;
+  keep the app shell free of service imports that only signed-in members need.
 - **Ideas listing:** `GameIdeas` uses the paginated `ideasService.getIdeasListingPage`. The older
   `getIdeasListing()` (all ideas plus all comment ids, counted in JS) is still used by
   `contributorsService.js` and will grow with the tables.

@@ -161,7 +161,6 @@ const Navbar = () => {
 
   useEffect(() => {
     let mounted = true;
-    let profileChannel = null;
     let authSubscription = null;
 
     const loadProfile = async (uid) => {
@@ -234,33 +233,6 @@ const Navbar = () => {
       void loadProfile(detail.userId);
     });
 
-    try {
-      profileChannel = supabase
-        .channel('navbar-profile-avatar')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'profiles' },
-          (payload) => {
-            if (!mounted) return;
-            const newRow = payload?.new;
-            setUser((prev) => {
-              if (prev && newRow && newRow.id === prev.id) {
-                if (newRow.avatar_url !== undefined) {
-                  setAvatarUrl(newRow.avatar_url || null);
-                }
-                if (newRow.username !== undefined) {
-                  setUsername(newRow.username || null);
-                }
-              }
-              return prev;
-            });
-          }
-        )
-        .subscribe();
-    } catch {
-      profileChannel = null;
-    }
-
     return () => {
       mounted = false;
       try {
@@ -273,9 +245,47 @@ const Navbar = () => {
       } catch {
         /* ignore */
       }
-      if (profileChannel) supabase.removeChannel(profileChannel);
     };
   }, []);
+
+  // Live avatar/username updates from other tabs or devices. Signed-in only,
+  // and filtered to the member's own row: an unfiltered profiles subscription
+  // opened a Realtime socket for every visitor and sent each of them every
+  // profile change on the site.
+  const userId = user?.id || null;
+  useEffect(() => {
+    if (!userId) return undefined;
+    let channel = null;
+    try {
+      channel = supabase
+        .channel(`navbar-profile-avatar:${userId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'profiles',
+            filter: `id=eq.${userId}`,
+          },
+          (payload) => {
+            const newRow = payload?.new;
+            if (!newRow || String(newRow.id) !== String(userId)) return;
+            if (newRow.avatar_url !== undefined) {
+              setAvatarUrl(newRow.avatar_url || null);
+            }
+            if (newRow.username !== undefined) {
+              setUsername(newRow.username || null);
+            }
+          }
+        )
+        .subscribe();
+    } catch {
+      channel = null;
+    }
+    return () => {
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [userId]);
 
   const isActive = (to, end) => pathMatches(location.pathname, to, end);
   const supportLinks = getSupportLinks();

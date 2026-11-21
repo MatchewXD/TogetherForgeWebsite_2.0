@@ -125,6 +125,9 @@ const ProjectWorkspace = () => {
 
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  // Slug whose project row lookup has finished (found or not). Project ideas
+  // wait for it so they load once with the final keys, not twice.
+  const [resolvedSlug, setResolvedSlug] = useState(null);
   const [boardError, setBoardError] = useState(null);
   const [toast, setToast] = useState(null);
   const [claimingId, setClaimingId] = useState(null);
@@ -308,8 +311,9 @@ const ProjectWorkspace = () => {
   }, [projectSlug, projectUuid]);
 
   useEffect(() => {
+    if (resolvedSlug !== projectSlug) return;
     loadProjectIdeas();
-  }, [loadProjectIdeas]);
+  }, [loadProjectIdeas, resolvedSlug, projectSlug]);
 
   // Scroll to Project Ideas after submit redirect - do NOT re-fetch here
   // (re-fetching overwrites optimistic vote counts and causes flicker).
@@ -385,6 +389,7 @@ const ProjectWorkspace = () => {
               dbProject.contribution_meta || dbProject.contributionMeta || {},
           });
           setProjectUuid(dbProject.id);
+          setResolvedSlug(projectSlug);
           await refreshBoard(dbProject.id);
         } else {
           setProject({
@@ -392,6 +397,7 @@ const ProjectWorkspace = () => {
             ...fallback,
           });
           setProjectUuid(null);
+          setResolvedSlug(projectSlug);
           setTasks([]);
           setActivity([]);
           setShoutouts([]);
@@ -410,6 +416,7 @@ const ProjectWorkspace = () => {
         if (cancelled) return;
         setProject({ id: fallback.slug, ...fallback });
         setProjectUuid(null);
+        setResolvedSlug(projectSlug);
         setTasks([]);
         setBoardError(friendlyError(err));
       } finally {
