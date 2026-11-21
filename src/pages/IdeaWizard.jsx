@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useSignInPath } from '../hooks/useSignInPath';
 import {
   ArrowLeft,
   ArrowRight,
@@ -251,6 +252,7 @@ function buildStepDefs() {
 const IdeaWizard = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const signInHref = useSignInPath();
   const linkedFromQuery = useMemo(() => {
     const raw = searchParams.get('project');
     return raw ? String(raw).trim() : null;
@@ -1009,7 +1011,7 @@ const IdeaWizard = () => {
               <span>{message}</span>
               {!user && messageTone === 'error' && (
                 <Link
-                  to="/profile"
+                  to={signInHref}
                   className="text-neon-cyan font-mono text-xs shrink-0"
                 >
                   Sign in

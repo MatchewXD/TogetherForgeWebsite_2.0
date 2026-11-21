@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { signInPath } from '../utils/safeNextPath';
 import {
   Lightbulb,
   Loader2,
@@ -168,7 +169,7 @@ const PlatformSuggestions = () => {
               <p className="text-sm text-text-secondary">
                 Sign in to submit. Your username is credited on the public list.
               </p>
-              <Link to="/account">
+              <Link to={signInPath('/suggestions')}>
                 <Button size="sm">Log in / Join</Button>
               </Link>
             </Card>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSignInPath } from '../../hooks/useSignInPath';
 import Button from '../ui/Buttons';
 import Card from '../ui/Card';
 import Modal from '../ui/Modal';
@@ -24,6 +25,7 @@ export default function PollVotePanel({
   canVote = true,
 }) {
   const [signInOpen, setSignInOpen] = useState(false);
+  const signInHref = useSignInPath();
   if (!poll) return null;
   const live = isPollLive(poll);
   const enabled = arePollsEnabled();
@@ -189,7 +191,7 @@ export default function PollVotePanel({
           closes.
         </p>
         <div className="flex flex-wrap gap-2 mt-5">
-          <Button to="/account">Sign in</Button>
+          <Button to={signInHref}>Sign in</Button>
           <Button variant="ghost" onClick={() => setSignInOpen(false)}>
             Not now
           </Button>

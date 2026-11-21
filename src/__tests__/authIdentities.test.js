@@ -381,6 +381,37 @@ describe('OAuth intent + resolveOAuthReturnState', () => {
     expect(consumeOAuthIntent()).toBeNull();
   });
 
+  it('sign-in from /account?next= returns to the next page after OAuth', () => {
+    const original = window.location.href;
+    try {
+      window.history.replaceState(
+        {},
+        '',
+        `/account?next=${encodeURIComponent('/projects/tether/board')}`
+      );
+      stashOAuthIntent({ intent: 'signin', provider: 'discord' });
+      expect(consumeOAuthIntent()?.returnTo).toBe('/projects/tether/board');
+
+      window.history.replaceState(
+        {},
+        '',
+        `/account?next=${encodeURIComponent('//evil.example')}`
+      );
+      stashOAuthIntent({ intent: 'signin', provider: 'discord' });
+      expect(consumeOAuthIntent()?.returnTo).toBeUndefined();
+
+      window.history.replaceState({}, '', '/account');
+      stashOAuthIntent({ intent: 'signin', provider: 'discord' });
+      expect(consumeOAuthIntent()?.returnTo).toBeUndefined();
+
+      window.history.replaceState({}, '', '/ideas/submit');
+      stashOAuthIntent({ intent: 'signin', provider: 'discord' });
+      expect(consumeOAuthIntent()?.returnTo).toBe('/ideas/submit');
+    } finally {
+      window.history.replaceState({}, '', original);
+    }
+  });
+
   it('resolves identity_already_exists from callback URL', () => {
     stashOAuthIntent({ intent: 'link', provider: 'google' });
     const result = resolveOAuthReturnState({

@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { signInPath } from '../utils/safeNextPath';
 import {
   ArrowLeft,
   Send,
@@ -247,7 +248,7 @@ const ShowcaseSubmit = () => {
               Create a free profile, then come back to this page.
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
-              <Link to="/profile">
+              <Link to={signInPath('/showcase/submit')}>
                 <Button size="lg" className="w-full sm:w-auto">
                   Log in / Join
                 </Button>

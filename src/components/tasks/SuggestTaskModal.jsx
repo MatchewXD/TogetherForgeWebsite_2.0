@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useSignInPath } from '../../hooks/useSignInPath';
 import { Plus, Trash2 } from 'lucide-react';
 import Modal from '../ui/Modal';
 import Button from '../ui/Buttons';
@@ -45,6 +46,7 @@ const SuggestTaskModal = ({
   onSubmitted,
 }) => {
   const [title, setTitle] = useState('');
+  const signInHref = useSignInPath();
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Code');
   const [difficulty, setDifficulty] = useState('Medium');
@@ -137,7 +139,7 @@ const SuggestTaskModal = ({
             Sign in to suggest a task. Staff review every suggestion before it
             can land on Staging.
           </p>
-          <Button to="/account">Sign in</Button>
+          <Button to={signInHref}>Sign in</Button>
         </div>
       ) : locked ? (
         <div className="space-y-3">

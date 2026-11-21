@@ -18,3 +18,21 @@ export function safeNextPath(raw) {
   }
   return s;
 }
+
+/**
+ * Sign-in link that brings the visitor back to `next` afterwards.
+ * Falls back to plain `/account` when `next` is missing, unsafe, or is the
+ * account page itself.
+ *
+ * @param {unknown} next same-site path, e.g. "/projects/tether/board"
+ * @returns {string}
+ */
+export function signInPath(next) {
+  const safe = safeNextPath(next);
+  if (!safe) return '/account';
+  const pathOnly = safe.split(/[?#]/)[0];
+  if (pathOnly === '/account' || pathOnly.startsWith('/account/')) {
+    return '/account';
+  }
+  return `/account?next=${encodeURIComponent(safe)}`;
+}

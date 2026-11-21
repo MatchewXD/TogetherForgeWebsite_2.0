@@ -1,5 +1,6 @@
 import { ChevronsUp, MessageCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useSignInPath } from '../../hooks/useSignInPath';
 
 import Button from '../ui/Buttons';
 import CharCount from '../ui/CharCount';
@@ -134,9 +135,10 @@ export function CommentThread({
 }
 
 export function SignInHint({ action = 'post' }) {
+  const signInHref = useSignInPath();
   return (
     <p className="text-sm text-text-muted">
-      <Link to="/account" className="text-neon-cyan hover:underline">
+      <Link to={signInHref} className="text-neon-cyan hover:underline">
         Sign in
       </Link>{' '}
       to {action}.

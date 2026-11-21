@@ -285,13 +285,18 @@ export function safeReturnToPath(raw) {
 
 /**
  * Current page if it is a safe post-login return target.
+ * On the sign-in page itself (/account?next=/some/page), the `next` page is
+ * the target, so OAuth sign-in returns there just like email sign-in does.
  * @returns {string|null}
  */
 export function currentSafeReturnTo() {
   if (typeof window === 'undefined') return null;
-  return safeReturnToPath(
-    `${window.location.pathname}${window.location.search}${window.location.hash}`
-  );
+  const { pathname, search, hash } = window.location;
+  if (pathname === '/account' || pathname.startsWith('/account/')) {
+    const next = new URLSearchParams(search).get('next');
+    return next ? safeReturnToPath(next) : null;
+  }
+  return safeReturnToPath(`${pathname}${search}${hash}`);
 }
 
 // ─── OAuth intent (survives provider redirect) ───────────────────────────────

@@ -21,6 +21,7 @@ import Button from '../../components/ui/Buttons';
 import DiscordLink from '../../components/ui/DiscordLink';
 import Card from '../../components/ui/Card';
 import { KANBAN_COLUMNS, REVIEW_COLUMN, COMPLETED_COLUMN } from './shared';
+import { signInPath } from '../../utils/safeNextPath';
 
 // Loaded only when someone switches to the Map view
 const TaskMap = lazy(() => import('../../components/tasks/TaskMap'));
@@ -330,7 +331,7 @@ export default function TaskBoardSection({
           className="gap-2 w-full"
           onClick={() => {
             if (!user) {
-              navigate('/account');
+              navigate(signInPath(boardPath));
               return;
             }
             setSuggestOpen(true);

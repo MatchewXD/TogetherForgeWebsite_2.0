@@ -18,6 +18,7 @@ import DiscordLink from '../components/ui/DiscordLink';
 import XLink from '../components/ui/XLink';
 import VolunteerOfferForm from '../components/getInvolved/VolunteerOfferForm';
 import { COMMUNITY_MODERATOR_ACTIVITIES } from '../constants/volunteer';
+import { signInPath } from '../utils/safeNextPath';
 
 const GET_INVOLVED_BANNER_SRC = '/images/Get_Involved_Background.webp';
 
@@ -51,6 +52,40 @@ const CONTENT_CREATORS_FOCUS = {
 /** Single styled section title (no eyebrow + h2 pair). */
 const pathHeadingClass =
   'section-header !mb-5 !text-2xl sm:!text-3xl !font-bold !tracking-tight !normal-case !text-white ![letter-spacing:0.01em]';
+
+/**
+ * "Start here" quick wins for a first visit: each one is doable in minutes.
+ * Order matters: account first, then the most concrete actions.
+ */
+const FIRST_STEPS = [
+  {
+    id: 'join',
+    title: 'Make a free account',
+    body: 'One account for claiming tasks, posting ideas, voting, and earning public credit.',
+    to: signInPath('/open-work'),
+    cta: 'Join or sign in',
+  },
+  {
+    id: 'task',
+    title: 'Claim an open task',
+    body: 'Pick something on a live Task Board. Open a task to see its difficulty and details before you claim it.',
+    to: '/open-work',
+    cta: 'See open work',
+  },
+  {
+    id: 'ideas',
+    title: 'Vote on or share an idea',
+    body: 'Browse game ideas, vote for the ones you like, or add your own.',
+    to: '/ideas',
+    cta: 'Browse ideas',
+  },
+  {
+    id: 'discord',
+    title: 'Say hi on Discord',
+    body: 'Ask questions, meet the team, and find people to work with.',
+    discord: true,
+  },
+];
 
 function scrollToId(id) {
   const el = document.getElementById(String(id).replace(/^#/, ''));
@@ -358,6 +393,7 @@ const GetInvolved = () => {
       return;
     }
     const alias = {
+      start: 'start-here',
       'open-needs': 'platform-skills',
       'moderation-roles': 'community-moderation',
       paths: 'game-development',
@@ -398,6 +434,65 @@ const GetInvolved = () => {
       </header>
 
       <div className="container-custom relative z-10 py-14 md:py-20 space-y-20 md:space-y-28">
+        {/* 0 — Start here: concrete first actions for a brand-new visitor */}
+        <section
+          id="start-here"
+          aria-labelledby="start-here-heading"
+          className="scroll-mt-24"
+        >
+          <h2 id="start-here-heading" className={pathHeadingClass}>
+            New here? Start here
+          </h2>
+          <p className="text-text-secondary text-sm sm:text-base leading-relaxed max-w-2xl mb-6">
+            Each step takes a few minutes. Go in order, or jump to the one that
+            fits. You do not need to apply or be an expert to help.
+          </p>
+          <ol className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {FIRST_STEPS.map((step, idx) => (
+              <li key={step.id} className="min-w-0">
+                <Card className="h-full p-5 bg-cyber-card/80 border-cyber-border flex flex-col gap-3">
+                  <span className="text-xs font-mono tracking-widest text-neon-cyan uppercase">
+                    Step {idx + 1}
+                  </span>
+                  <h3 className="text-base sm:text-lg font-semibold text-white leading-snug">
+                    {step.title}
+                  </h3>
+                  <p className="text-sm text-text-secondary leading-relaxed flex-1">
+                    {step.body}
+                  </p>
+                  {step.discord ? (
+                    <DiscordLink
+                      variant="button"
+                      labelKey="join"
+                      className="self-start"
+                    />
+                  ) : (
+                    <Button size="sm" className="gap-2 self-start" to={step.to}>
+                      {step.cta}
+                      <ArrowRight className="w-4 h-4" />
+                    </Button>
+                  )}
+                </Card>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-5 text-sm text-text-muted leading-relaxed">
+            Questions first? Read{' '}
+            <Link to="/how-it-works" className="text-neon-cyan hover:underline">
+              How it works
+            </Link>{' '}
+            or the{' '}
+            <Link to="/faq" className="text-neon-cyan hover:underline">
+              FAQ
+            </Link>
+            . Found something broken on the site?{' '}
+            <Link to="/bugs/report" className="text-neon-cyan hover:underline">
+              Report a bug
+            </Link>
+            .
+          </p>
+        </section>
+
         {/* 1 — text start (spot-end when art exists) */}
         <PathSection
           id="game-development"

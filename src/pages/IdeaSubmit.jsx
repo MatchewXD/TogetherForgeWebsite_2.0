@@ -23,6 +23,7 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useSignInPath } from '../hooks/useSignInPath';
 
 import { supabase } from '../lib/supabase';
 import {
@@ -115,6 +116,7 @@ const emptyForm = {
 const IdeaSubmit = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const signInHref = useSignInPath();
 
   const linkedFromQuery = useMemo(() => {
     const raw = searchParams.get('project');
@@ -173,6 +175,7 @@ const IdeaSubmit = () => {
   const [relatedPhases, setRelatedPhases] = useState(RELATED_PHASE_OPTIONS);
   const [relatedProjects, setRelatedProjects] = useState([]);
   const [user, setUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [loadingDraft, setLoadingDraft] = useState(true);
   /** Pending field removal: { kind: 'feature'|'note'|'single'|'section', index?, key?, label? } */
   const [removeTarget, setRemoveTarget] = useState(null);
@@ -211,9 +214,11 @@ const IdeaSubmit = () => {
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user || null);
+      setAuthChecked(true);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
       setUser(session?.user || null);
+      setAuthChecked(true);
     });
     return () => sub?.subscription?.unsubscribe?.();
   }, []);
@@ -1099,6 +1104,16 @@ const IdeaSubmit = () => {
           </ol>
         </nav>
 
+        {authChecked && !user && (
+          <p className="mb-6 rounded-lg border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-sm text-amber-200/90 leading-relaxed">
+            You need a free account to save a draft or submit an idea.{' '}
+            <Link to={signInHref} className="text-neon-cyan hover:underline">
+              Sign in or join first
+            </Link>{' '}
+            so your work is kept. You will come straight back here.
+          </p>
+        )}
+
         {message && (
           <div
             role="alert"
@@ -1107,7 +1122,7 @@ const IdeaSubmit = () => {
             <span>{message}</span>
             {!user && messageTone === 'error' && (
               <Link
-                to="/profile"
+                to={signInHref}
                 className="text-neon-cyan font-mono text-xs shrink-0"
               >
                 Sign in
@@ -1688,7 +1703,7 @@ const IdeaSubmit = () => {
                 <p className="text-sm text-amber-200/90 border border-amber-400/30 bg-amber-400/5 rounded-lg px-4 py-3">
                   You need to be signed in to submit.{' '}
                   <Link
-                    to="/profile"
+                    to={signInHref}
                     className="text-neon-cyan hover:underline"
                   >
                     Go to Profile

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { safeNextPath } from '../utils/safeNextPath';
+import { safeNextPath, signInPath } from '../utils/safeNextPath';
 
 describe('safeNextPath', () => {
   it('keeps same-site paths', () => {
@@ -26,5 +26,24 @@ describe('safeNextPath', () => {
   it('rejects control characters', () => {
     expect(safeNextPath('/\t/evil.example')).toBeNull();
     expect(safeNextPath('/a\nb')).toBeNull();
+  });
+});
+
+describe('signInPath', () => {
+  it('links to /account with the page to return to', () => {
+    expect(signInPath('/projects/tether/board')).toBe(
+      '/account?next=%2Fprojects%2Ftether%2Fboard'
+    );
+    expect(signInPath('/ideas/submit?x=1')).toBe(
+      '/account?next=%2Fideas%2Fsubmit%3Fx%3D1'
+    );
+  });
+
+  it('falls back to /account for unsafe or self targets', () => {
+    expect(signInPath('')).toBe('/account');
+    expect(signInPath(null)).toBe('/account');
+    expect(signInPath('//evil.example')).toBe('/account');
+    expect(signInPath('/account')).toBe('/account');
+    expect(signInPath('/account/profile')).toBe('/account');
   });
 });

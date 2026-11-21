@@ -2,6 +2,7 @@
  * Volunteer Your Skills / Community Moderator application form (private).
  */
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Button from '../ui/Buttons';
 import {
   VOLUNTEER_SKILL_OPTIONS,
@@ -119,13 +120,21 @@ export default function VolunteerOfferForm({
           not public. A small trusted group will follow up if there is a fit.
           You can keep browsing open work while you wait.
         </p>
-        {onDone ? (
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-            <Button type="button" size="sm" onClick={() => onDone()}>
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <Button size="sm" to="/open-work">
+            Browse open work
+          </Button>
+          {onDone ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => onDone()}
+            >
               Close
             </Button>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
     );
   }
@@ -285,8 +294,16 @@ export default function VolunteerOfferForm({
 
       <p className="text-[11px] text-text-muted leading-relaxed">
         Applications are private. We start with a small trusted group and expand
-        when the process is stable. See Community Guidelines for how we work
-        together.
+        when the process is stable. See{' '}
+        <Link
+          to="/guidelines"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-neon-cyan hover:underline"
+        >
+          Community Guidelines
+        </Link>{' '}
+        for how we work together.
       </p>
 
       {error ? (
