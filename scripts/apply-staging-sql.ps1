@@ -132,7 +132,9 @@ $ordered = @(
   "supabase/sql/supabase_concern_reports.sql",
   "supabase/sql/supabase_role_management.sql",
   # Last: security audit fixes (Forge #168)
-  "supabase/sql/supabase_security_audit_fixes.sql"
+  "supabase/sql/supabase_security_audit_fixes.sql",
+  # After the audit fixes: votes / likes lockdown (Forge #223)
+  "supabase/sql/supabase_votes_likes_lockdown.sql"
 )
 
 # Resume: skip files until AFTER StartAfter (that file is treated as already done)

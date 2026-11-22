@@ -177,21 +177,20 @@ export const foundersThoughtsService = {
     const id = Number(thoughtId);
     if (!Number.isFinite(id)) return 0;
 
-    const { count, error } = await supabase
-      .from('founders_thought_likes')
-      .select('id', { count: 'exact', head: true })
-      .eq('thought_id', id);
+    // founders_thought_likes rows are own-row only
+    // (supabase_votes_likes_lockdown.sql); the public total is the
+    // denormalized founders_thoughts.likes column kept by a trigger.
+    const { data, error } = await supabase
+      .from('founders_thoughts')
+      .select('likes')
+      .eq('id', id)
+      .maybeSingle();
 
     if (error) {
       console.warn('[founders_thoughts] getLikeCount failed', error);
-      const { data } = await supabase
-        .from('founders_thoughts')
-        .select('likes')
-        .eq('id', id)
-        .maybeSingle();
-      return Math.max(0, Number(data?.likes) || 0);
+      return 0;
     }
-    return Math.max(0, typeof count === 'number' ? count : 0);
+    return Math.max(0, Number(data?.likes) || 0);
   },
 
   async userHasLiked(thoughtId, userId) {
@@ -285,13 +284,6 @@ export const foundersThoughtsService = {
       this.userHasLiked(id, userId),
       this.getLikeCount(id),
     ]);
-
-    // Best-effort denormalized column (trigger should also update)
-    try {
-      await supabase.from('founders_thoughts').update({ likes }).eq('id', id);
-    } catch (e) {
-      console.warn('[founders_thoughts] likes column update skipped', e);
-    }
 
     return { liked: !!liked, likes: Math.max(0, likes || 0) };
   },

@@ -316,7 +316,10 @@ export function assembleQuestion(
   for (const s of supportRows || []) {
     const rid = s.reply_id || s.replyId;
     if (!rid) continue;
-    supportCountByReply.set(rid, (supportCountByReply.get(rid) || 0) + 1);
+    // Aggregate rows (get_open_question_support_counts) carry `supports`;
+    // legacy per-user rows count as 1 each.
+    const add = s.supports != null ? Math.max(0, Number(s.supports) || 0) : 1;
+    supportCountByReply.set(rid, (supportCountByReply.get(rid) || 0) + add);
     if (viewerUserId && String(s.user_id || s.userId) === String(viewerUserId)) {
       supportedByViewer.add(rid);
     }
@@ -714,6 +717,65 @@ async function loadQuestionRows({ projectId = null, questionId = null } = {}) {
   return rows;
 }
 
+const MISSING_SUPPORTS_RE = /does not exist|schema cache|could not find the table/i;
+const MISSING_RPC_RE = /could not find the function|does not exist|schema cache/i;
+
+/**
+ * Support rows for assembleQuestion, without exposing who supported what.
+ * open_question_supports is own-row only (supabase_votes_likes_lockdown.sql):
+ * totals come from the aggregate-only get_open_question_support_counts RPC
+ * ({ reply_id, supports }) and the viewer's own rows ({ reply_id, user_id,
+ * supports: 0 }) mark "you supported". Before that SQL is applied the RPC is
+ * missing and the old per-user rows are used.
+ */
+export async function loadSupportRows(suggestionIds = [], viewerUserId = null) {
+  const ids = (suggestionIds || []).filter(Boolean);
+  if (!ids.length) return [];
+
+  const { data: counts, error: rpcErr } = await supabase.rpc(
+    'get_open_question_support_counts',
+    { p_reply_ids: ids }
+  );
+
+  if (rpcErr) {
+    const missingRpc =
+      rpcErr.code === 'PGRST202' ||
+      rpcErr.code === '42883' ||
+      MISSING_RPC_RE.test(rpcErr.message || '');
+    if (!missingRpc) throw asUserError(rpcErr, 'Could not load supports.');
+
+    const { data: supports, error: sErr } = await supabase
+      .from('open_question_supports')
+      .select('reply_id, user_id')
+      .in('reply_id', ids);
+    if (sErr && !MISSING_SUPPORTS_RE.test(sErr.message || '')) {
+      throw asUserError(sErr, 'Could not load supports.');
+    }
+    return supports || [];
+  }
+
+  const rows = (counts || []).map((r) => ({
+    reply_id: r.reply_id,
+    supports: Math.max(0, Number(r.supports) || 0),
+  }));
+
+  if (viewerUserId) {
+    const { data: mine, error: mineErr } = await supabase
+      .from('open_question_supports')
+      .select('reply_id, user_id')
+      .eq('user_id', viewerUserId)
+      .in('reply_id', ids);
+    if (mineErr && !MISSING_SUPPORTS_RE.test(mineErr.message || '')) {
+      throw asUserError(mineErr, 'Could not load supports.');
+    }
+    for (const r of mine || []) {
+      rows.push({ reply_id: r.reply_id, user_id: r.user_id, supports: 0 });
+    }
+  }
+
+  return rows;
+}
+
 async function hydrateQuestions(list, viewerUserId = null) {
   if (!list.length) return [];
 
@@ -738,22 +800,7 @@ async function hydrateQuestions(list, viewerUserId = null) {
     .filter((r) => !r.parent_id)
     .map((r) => r.id);
 
-  let supportRows = [];
-  if (suggestionIds.length) {
-    const { data: supports, error: sErr } = await supabase
-      .from('open_question_supports')
-      .select('reply_id, user_id')
-      .in('reply_id', suggestionIds);
-    if (
-      sErr &&
-      !/does not exist|schema cache|could not find the table/i.test(
-        sErr.message || ''
-      )
-    ) {
-      throw asUserError(sErr, 'Could not load supports.');
-    }
-    supportRows = supports || [];
-  }
+  const supportRows = await loadSupportRows(suggestionIds, viewerUserId);
 
   const userIds = [
     ...list.map((q) => q.created_by),
