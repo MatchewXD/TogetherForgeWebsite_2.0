@@ -1016,7 +1016,47 @@ export const ideasService = {
   },
 
   /**
-   * Threaded comments with author profiles + like counts from comment_likes.
+   * Like totals per comment id ({ [commentId]: n }).
+   * comment_likes rows are own-row only (supabase_votes_likes_lockdown.sql), so
+   * totals come from the aggregate-only get_comment_like_counts RPC. Before that
+   * SQL is applied the RPC is missing and the old row count still works.
+   */
+  async getCommentLikeCounts(commentIds = []) {
+    const ids = (commentIds || []).filter((id) => id != null);
+    const likeCounts = {};
+    if (!ids.length) return likeCounts;
+
+    const { data, error } = await supabase.rpc('get_comment_like_counts', {
+      p_comment_ids: ids,
+    });
+    if (!error) {
+      for (const row of data || []) {
+        const n = Number(row.likes);
+        if (row.comment_id != null && Number.isFinite(n) && n > 0) {
+          likeCounts[row.comment_id] = n;
+        }
+      }
+      return likeCounts;
+    }
+    if (!isMissingRpcError(error)) {
+      console.warn('[ideasService.getCommentLikeCounts]', error);
+      return likeCounts;
+    }
+
+    const { data: likes, error: likeErr } = await supabase
+      .from('comment_likes')
+      .select('comment_id')
+      .in('comment_id', ids);
+    if (!likeErr && likes) {
+      for (const row of likes) {
+        likeCounts[row.comment_id] = (likeCounts[row.comment_id] || 0) + 1;
+      }
+    }
+    return likeCounts;
+  },
+
+  /**
+   * Threaded comments with author profiles + like counts (get_comment_like_counts).
    */
   async getCommentsWithProfiles(ideaId) {
     let commentsData = null;
@@ -1053,20 +1093,7 @@ export const ideasService = {
       comments.map((c) => c.user_id)
     );
 
-    // Aggregate likes
-    const likeCounts = {};
-    if (comments.length) {
-      const ids = comments.map((c) => c.id);
-      const { data: likes, error: likeErr } = await supabase
-        .from('comment_likes')
-        .select('comment_id')
-        .in('comment_id', ids);
-      if (!likeErr && likes) {
-        for (const row of likes) {
-          likeCounts[row.comment_id] = (likeCounts[row.comment_id] || 0) + 1;
-        }
-      }
-    }
+    const likeCounts = await this.getCommentLikeCounts(comments.map((c) => c.id));
 
     return attachCommentProfiles(
       comments.map((c) => ({
