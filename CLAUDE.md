@@ -185,7 +185,9 @@ schema snapshot and is out of date; trust `supabase/sql` instead.
 - **Signed-in notices poll:** `UserNoticesContext.jsx` refreshes every 30s and on each page change
   (about 8 requests per refresh). Its services load on demand so they stay out of the first bundle;
   keep the app shell free of service imports that only signed-in members need.
-- **Ideas listing:** `GameIdeas` uses the paginated `ideasService.getIdeasListingPage`. The older
+- **Ideas listing:** `GameIdeas` uses the paginated `ideasService.getIdeasListingPage`. Its
+  Trending sort reads the denormalized `ideas.trending_score`, refreshed hourly by pg_cron
+  (`supabase_ideas_trending.sql`); never compute it per request from `votes`. The older
   `getIdeasListing()` (all ideas plus all comment ids, counted in JS) is still used by
   `contributorsService.js` and will grow with the tables.
 - **Home stats:** `get_public_community_stats` runs several `count(*)`s per call and is not cached.
