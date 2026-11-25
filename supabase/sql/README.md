@@ -139,6 +139,7 @@ Run **top to bottom**. Skip the “skip / optional” section unless you need th
 48b. `supabase_ai_token_pack_grants.sql` — canonical pack grants + top-up under-credited purchases  
 49. `supabase_security_audit_fixes.sql` — **run last**: staff-only direct claim/task writes, internal RPCs service-role only, safe auto-release / credit RPCs, private bug-report columns, join/scope request reads, storage limits (deploy the site code first)  
 50. `supabase_votes_likes_lockdown.sql` — **after the security audit fixes**: vote / like tables (`votes`, showcase likes, Founders Thoughts likes, comment likes, Open Question supports) readable only by their owner and staff; public totals from count columns and aggregate-only RPCs (deploy the site code first)  
+51. `supabase_ideas_trending.sql` — **after the votes lockdown**: `ideas.trending_score` (time-decayed likes, half-life 3 days, 30 day window) refreshed hourly by pg_cron for the Ideas page "Trending" sort  
 
 ### After apply (optional cleanup)
 
@@ -256,6 +257,9 @@ supabase db query --linked -f supabase/sql/supabase_security_audit_fixes.sql
 
 # After the audit fixes: votes / likes lockdown (Forge #223)
 supabase db query --linked -f supabase/sql/supabase_votes_likes_lockdown.sql
+
+# After the votes lockdown: Ideas Trending score + hourly refresh (Forge #245)
+supabase db query --linked -f supabase/sql/supabase_ideas_trending.sql
 ```
 
 **Optional on staging only:**
@@ -307,6 +311,7 @@ supabase db query --linked -f supabase/sql/supabase_task_limit_bypass.sql
 | `supabase_votes_rls.sql` | Idea votes RLS |
 | `supabase_anti_abuse.sql` | Rate limits + delayed public counts |
 | `supabase_votes_likes_lockdown.sql` | Vote / like rows own-row + staff only; aggregate count RPCs |
+| `supabase_ideas_trending.sql` | `ideas.trending_score` + hourly pg_cron refresh for the Trending sort |
 | `supabase_decision_logs.sql` | Staff-managed Transparency decision logs |
 | `supabase_studio_published_expenses.sql` | Published LLC operating expenses (Transparency; Relay Operating only) |
 | `supabase_traffic.sql` | Staff Traffic dashboard (first-party; staff aggregates only) |
@@ -396,3 +401,11 @@ supabase db query --linked -f supabase/sql/supabase_task_limit_bypass.sql
 - Deploy the site code from the same change first (comment likes and supports read counts through the new RPCs, with a fallback while the RPCs are missing).
 - Run it **after** `supabase_security_audit_fixes.sql`, and again if you re-run an older script that recreates a public read policy (`supabase_votes_rls.sql`, `supabase_community_showcase_likes.sql`, `supabase_founders_thoughts.sql`, `supabase_ideas_guided.sql`, `supabase_ideas_table_grants.sql`, `supabase_open_questions.sql`).
 - Run on **staging first**, then production. Verify with the queries at the end of the file.
+
+## Ideas Trending sort (run on every project, after the votes lockdown)
+
+`supabase_ideas_trending.sql` (Forge #245) adds `ideas.trending_score` and the internal `refresh_idea_trending_scores()` (service_role only), scheduled hourly by pg_cron as `tf-idea-trending`. Score = sum over the idea's likes of `0.5 ^ (age_in_hours / 72)`, ignoring likes older than 30 days. A guard trigger stops idea owners writing the column. The file fills the scores once when it runs. Re-runnable.
+
+- Run it **after** `supabase_votes_likes_lockdown.sql`.
+- Run on **staging first**, then production. Verify with the queries at the end of the file.
+- Until it runs, the site's Trending sort falls back to Newest.

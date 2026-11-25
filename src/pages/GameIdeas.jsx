@@ -1,7 +1,7 @@
 /**
  * GameIdeas - global Ideas hub (SDD: community idea listing)
  *
- * Features: search, category/tag/status filters, sort (newest / voted / title),
+ * Features: search, category/tag/status filters, sort (trending / newest / most liked / title),
  * fire-vote, UserAvatar cards, server-paged "Load more", empty/loading states, project feed.
  */
 
@@ -27,6 +27,13 @@ import {
   ideaLinkMeta,
   isStudioStageKey,
 } from '../utils/ideaStatus';
+import {
+  DEFAULT_IDEA_SORT,
+  IDEA_FILTER_OPTIONS,
+  IDEA_SORT_OPTIONS,
+  normalizeIdeaSort,
+  normalizeIdeaStatusFilter,
+} from '../utils/ideaListing';
 import {
   RELATED_PHASE_OPTIONS,
   loadRelatedProjectOptions,
@@ -63,15 +70,6 @@ const CATEGORIES = [
   'Enemy / AI / Combat',
   'World Building / Environment',
   'Other',
-];
-
-/** Heat / TF-engagement filters. First option is the control label. */
-const FILTER_OPTIONS = [
-  { value: 'all', label: 'Filters' },
-  { value: 'UnderReview', label: 'Under Review' },
-  { value: 'Promising', label: 'Promising' },
-  { value: 'Hot', label: 'Hot' },
-  { value: 'Adopted', label: 'Adopted by Together Forge' },
 ];
 
 const PAGE_SIZE = IDEAS_PAGE_SIZE;
@@ -116,12 +114,9 @@ const GameIdeas = () => {
   const [searchTerm, setSearchTerm] = useState(
     () => searchParams.get('q') || ''
   );
-  const [sortMode, setSortMode] = useState(() => {
-    const raw = searchParams.get('sort') || 'newest';
-    if (raw === 'discussed') return 'newest';
-    if (raw === 'popular') return 'votes';
-    return raw;
-  });
+  const [sortMode, setSortMode] = useState(() =>
+    normalizeIdeaSort(searchParams.get('sort'))
+  );
   const [selectedCategories, setSelectedCategories] = useState([]);
   const selectedTags = useMemo(
     () => parseIdeaListTagParams(searchParams),
@@ -145,12 +140,9 @@ const GameIdeas = () => {
     },
     [searchParams, setSearchParams]
   );
-  const [statusFilter, setStatusFilter] = useState(() => {
-    const raw = searchParams.get('status') || 'all';
-    if (raw === 'Proposed' || raw === 'Archived' || raw === 'Open') return 'all';
-    if (raw === 'Linked') return 'all';
-    return raw;
-  });
+  const [statusFilter, setStatusFilter] = useState(() =>
+    normalizeIdeaStatusFilter(searchParams.get('status'))
+  );
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
 
@@ -553,7 +545,7 @@ const GameIdeas = () => {
     setSelectedCategories([]);
     setStatusFilter('all');
     setSelectedProject(null);
-    setSortMode('newest');
+    setSortMode(DEFAULT_IDEA_SORT);
     setCategoryOpen(false);
     setTagPickerOpen(false);
     setSearchParams({});
@@ -684,9 +676,11 @@ const GameIdeas = () => {
               className={controlClass}
               aria-label="Sort ideas"
             >
-              <option value="newest">Newest</option>
-              <option value="votes">Most Voted</option>
-              <option value="title">Title A–Z</option>
+              {IDEA_SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -697,7 +691,7 @@ const GameIdeas = () => {
               className={`${controlClass} w-full min-w-0 sm:w-auto`}
               aria-label="Filters"
             >
-              {FILTER_OPTIONS.map((opt) => (
+              {IDEA_FILTER_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>

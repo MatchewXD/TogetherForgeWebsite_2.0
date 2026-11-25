@@ -666,9 +666,8 @@ export const ideasService = {
         q = q.eq('status', 'UnderReview');
       } else if (statusFilter === 'Promising') {
         q = q.gte('votes', PROMISING_MIN_VOTES).lt('votes', HOT_MIN_VOTES);
-      } else if (statusFilter === 'Hot') {
-        q = q.gte('votes', HOT_MIN_VOTES);
       }
+      // Any other value (including the removed "Hot" filter) means no filter.
 
       if (projectKeys.length) {
         const parts = projectKeys.flatMap((k) => {
@@ -682,7 +681,13 @@ export const ideasService = {
         q = q.or('project_id.not.is.null,project_slug.not.is.null');
       }
 
-      if (sort === 'votes') {
+      if (sort === 'trending') {
+        // Hourly time-decayed like score (supabase_ideas_trending.sql);
+        // unscored ideas (0) fall below, newest first.
+        q = q
+          .order('trending_score', { ascending: false })
+          .order('created_at', { ascending: false });
+      } else if (sort === 'votes') {
         q = q.order('votes', { ascending: false, nullsFirst: false });
       } else if (sort === 'title') {
         q = q.order('title', { ascending: true });
@@ -697,7 +702,14 @@ export const ideasService = {
       supabase.from('ideas').select('*', { count: 'exact' })
     );
 
-    if (error && /project_slug|column .* does not exist/i.test(String(error.message || ''))) {
+    // Older databases: no project_slug / trending_score column yet. Retry
+    // with the basics; Trending falls back to newest.
+    if (
+      error &&
+      /project_slug|trending_score|column .* does not exist/i.test(
+        String(error.message || '')
+      )
+    ) {
       const retry = supabase
         .from('ideas')
         .select('*', { count: 'exact' })
