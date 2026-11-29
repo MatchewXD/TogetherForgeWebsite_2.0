@@ -57,9 +57,21 @@ Other repo tooling (not part of verification):
 - `scripts/apply-staging-sql.ps1`: applies `supabase/sql` in order to the **linked** Supabase project.
 - `scripts/apply-hardening.ps1 -Target staging|production`: applies hardening SQL and redeploys
   browser-facing Edge Functions. Staging first.
-- `scripts/generate-tether-*-sql.mjs`: generate the Tether task-tree SQL from `src/data/tetherTaskTree*.js`.
+- `scripts/generate-tether-*-sql.mjs`: generate the Tether task-tree SQL from `src/data/tetherTaskTree*.js`
+  (September snapshots; they no longer match the live board, use the export below instead).
+- `node scripts/export-taskboard.mjs [--target staging|production]`: **read-only** export of the
+  whole live Tether board (all items, descriptions, staff-only, deps, claim status) plus Open
+  Questions/Polls to the git-ignored `.local/taskboard/` (`tether_board.md`, `tether_board.json`,
+  `open_questions.md`). Default target production; staging goes to `.local/taskboard/staging/`.
+  Safe to run whenever you need the real board.
+- `node scripts/apply-taskboard-changes.mjs --target staging|production [--dry-run] <changes.json>`:
+  turns a change list into one idempotent `supabase/sql/supabase_tether_board_changes_<id>.sql`,
+  shows a dry-run summary, then applies it. Production is refused unless the same SQL was applied
+  to staging. Never deletes items with claims or submissions (archives them). Format and rules:
+  `docs/TASKBOARD_TOOLS.md`. Shared code in `scripts/lib/` (tested in `taskboardTools.test.js`).
 
-These touch real Supabase projects. Never run them unless the task explicitly asks.
+These touch real Supabase projects. Never run them unless the task explicitly asks (the read-only
+export is the exception).
 
 ## Layout
 
