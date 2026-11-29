@@ -16,7 +16,7 @@ Writes to `.local/taskboard/` (git-ignored: staff-only items may be sensitive):
 
 | File | What |
 |---|---|
-| `tether_board.md` | Export time and counts (total, open, done, staff-only, per group), then the tree (group › task › subtask). One line per item: title, short id, markers, (category · difficulty · effort), who claimed it, what it waits on; the description is quoted below. Then the staff staging board and the archived items (titles only). |
+| `tether_board.md` | Export time and counts (total, open, done, staff-only, per group), then the tree (group › task › subtask). One line per item: title, short id, markers, (category · difficulty · effort), who claimed it, what it waits on; the description is quoted below. Then the staff staging board, the archived items (titles only), **Staff-only candidates** (live items not yet [STAFF] that match the staff-only rule: review rules, style lock, Docs/*.md design docs, master mix, Steam/store/release/keys, networking architecture, playtest sign-off, money, access; keyword match, confirm by hand) and **Gaps** (public groups with no networking/replication work; whether Tether-1..3 exist and their status). |
 | `tether_board.json` | The same data, machine-readable (full ids, parent, status, staff_only, board_scope, sort order, dependencies both ways, claim summary and history, checklist, dates). |
 | `open_questions.md` / `.json` | Open Questions (status, replies, body) and Polls (status, options, votes). |
 

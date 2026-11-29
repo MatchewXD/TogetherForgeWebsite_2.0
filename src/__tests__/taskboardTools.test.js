@@ -9,8 +9,11 @@ import {
   buildBoard,
   buildShortIds,
   countItems,
+  findGaps,
+  findStaffOnlyCandidates,
   renderBoardMarkdown,
   splitBoards,
+  staffOnlyReasons,
 } from '../../scripts/lib/taskboardExport.mjs';
 import {
   deterministicUuid,
@@ -97,6 +100,29 @@ describe('taskboard export', () => {
     expect(md).toContain('    > Line one\n    > Line two');
     expect(md).toMatch(/Tether-1\.1\.1 Sub\*\* `cccccccc` \[CLAIMED\].*claimed by vol1 — waits on: `bbbbbbbb` Tether-1\.1 Task/);
     expect(md).toContain('## Archived');
+  });
+
+  it('flags staff-only candidates by the rule and skips items already staff only', () => {
+    expect(staffOnlyReasons({ title: 'Tether-12.0.2 Master mix', description: '' })).toEqual(['master mix']);
+    expect(staffOnlyReasons({ title: 'Steam store page', description: '' })).toContain('Steam/store/release/keys');
+    expect(staffOnlyReasons({ title: 'Tether-6.0.1 Docs/Maps.md', description: '' })).toContain('Docs/*.md design-authority doc');
+    expect(staffOnlyReasons({ title: 'Enemy walk cycle', description: 'Key frame pass.' })).toEqual([]);
+    const candidates = findStaffOnlyCandidates([
+      { title: 'Final playtest sign-off', description: '', staff_only: false, children: [] },
+      { title: 'Style lock', description: '', staff_only: true, children: [] },
+    ]);
+    expect(candidates.map((c) => c.item.title)).toEqual(['Final playtest sign-off']);
+  });
+
+  it('reports groups without networking work and the Tether-1..3 groups', () => {
+    const board = makeBoard();
+    const md = renderBoardMarkdown({ board, project: { title: 'Tether' }, target: 'production', exportedAt: 'NOW' });
+    expect(md).toContain('## Staff-only candidates');
+    expect(md).toMatch(/## Gaps[\s\S]*- Tether-1 Group `aaaaaaaa` \(3 items\)/);
+    expect(md).toMatch(/- Tether-1 Group `aaaaaaaa`: ToDo, public board; 3 items/);
+    expect(md).toContain('- Tether-2: missing');
+    const gaps = findGaps([{ title: 'Net', description: 'Replicate the beam to clients.', children: [] }]);
+    expect(gaps.noNetworking).toEqual([]);
   });
 
   it('produces JSON with counts per group', () => {

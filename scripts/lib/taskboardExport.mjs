@@ -158,6 +158,174 @@ export function splitBoards(roots) {
   return { public: prune(live('public')), staging: prune(live('staging')), archived };
 }
 
+/**
+ * Staff-only rule (Matt, Nov 29): anything that sets the rules or touches money
+ * or access is Staff only: review rules and the final style lock, the Docs/*.md
+ * design-authority docs, the master mix, Steam/store/release work and keys,
+ * networking architecture, and final playtest sign-off. Keyword heuristics:
+ * the list is for a human to confirm, not an automatic change.
+ */
+export const STAFF_ONLY_RULES = [
+  {
+    reason: 'review rules',
+    title: /review (rules?|checklist|criteria|standard)|acceptance (rules?|criteria)|approval rules?/i,
+    text: /\b(write|set|define|own|update|lock)\b[^.\n]{0,40}\breview (rules?|checklist|criteria)/i,
+  },
+  {
+    reason: 'final style lock',
+    title: /style lock|lock(ed)? (the )?(art )?style|final (art )?style|art bible|style guide/i,
+    text: /\bstyle lock\b|\block(s|ed)? the (art )?style\b/i,
+  },
+  {
+    reason: 'Docs/*.md design-authority doc',
+    title: /docs\/[\w./-]+\.md|\.md\b|design (doc|authority)|TetherRules/i,
+    text: /\b(write|update|edit|own|author|create|maintain|rewrite)\b[^.\n]{0,30}\b(Docs\/[\w./-]+\.md|TetherRules(\.txt)?)/i,
+  },
+  {
+    reason: 'master mix',
+    title: /master(ing)?\b.*\bmix|final mix|mix ?down|\bmastering\b/i,
+    text: /\bmaster mix\b|\bfinal mix\b/i,
+  },
+  {
+    reason: 'Steam/store/release/keys',
+    title: /\bsteam\b|store ?page|storefront|\brelease\b|\bkeys?\b(?! ?(art|frame|light|pose|binding|map))|achievements?|depot|build upload|ship(ping)? build/i,
+    text: /\bsteam(works)?\b|store page|storefront|\b(cd|steam|product|license|api|signing) keys?\b/i,
+  },
+  {
+    reason: 'networking architecture',
+    title: /network(ing)?\b.*\b(architecture|foundation|authority|model|backend)|replication (model|architecture)|netcode|dedicated server|server authority/i,
+    text: /network(ing)? architecture|replication model|server[- ]authoritative|authority model/i,
+  },
+  {
+    reason: 'final playtest sign-off',
+    title: /sign[- ]?off|final playtest|playtest (approval|gate)|go\/no[- ]go/i,
+    text: /\bsign[- ]?off\b|\bgo\/no[- ]go\b/i,
+  },
+  {
+    reason: 'money',
+    title: /budget|payment|donation|bount(y|ies)|pricing|\bprice\b|revenue|payout|purchase|license fee/i,
+    text: null,
+  },
+  {
+    reason: 'access',
+    title: /permissions?|access control|\badmin\b|credentials?|secrets?|repo access|moderat(or|ion) tools?/i,
+    text: null,
+  },
+];
+
+export function staffOnlyReasons(item) {
+  const reasons = [];
+  for (const r of STAFF_ONLY_RULES) {
+    if (r.title.test(item.title || '') || (r.text && r.text.test(item.description || ''))) {
+      reasons.push(r.reason);
+    }
+  }
+  return reasons;
+}
+
+/** Live (not archived), not yet staff-only items that match the staff-only rule. */
+export function findStaffOnlyCandidates(liveRoots) {
+  const out = [];
+  walk(liveRoots, (i) => {
+    if (i.staff_only) return;
+    const reasons = staffOnlyReasons(i);
+    if (reasons.length) out.push({ item: i, reasons });
+  });
+  return out;
+}
+
+const NETWORK_RE = /network|replicat|multiplayer|netcode|\bsync(ed|ing)?\b|server|\bclients?\b|\bRPCs?\b|latency|\blag\b/i;
+
+/** Gaps: public groups with no networking/replication work, and whether Tether-1..3 exist. */
+export function findGaps(publicRoots, allRoots = publicRoots) {
+  const noNetworking = publicRoots.filter((g) => {
+    let hit = false;
+    walk([g], (i) => {
+      if (NETWORK_RE.test(`${i.title}\n${i.description}`)) hit = true;
+    });
+    return !hit;
+  });
+  const foundations = [1, 2, 3].map((n) => {
+    const re = new RegExp(`^Tether-${n}(\\s|$)`);
+    const matches = [];
+    walk(allRoots, (i) => {
+      if (re.test(i.title)) matches.push(i);
+    });
+    return { n, matches };
+  });
+  return { noNetworking, foundations };
+}
+
+function renderAuditSections(boards) {
+  const lines = [];
+  const candidates = findStaffOnlyCandidates([...boards.public, ...boards.staging]);
+  lines.push('## Staff-only candidates');
+  lines.push('');
+  lines.push('Rule (Matt, Nov 29): Staff only for anything that sets the rules or touches money or access: review');
+  lines.push('rules and the final style lock, the Docs/*.md design-authority docs, the master mix, Steam/store/release');
+  lines.push('work and keys, networking architecture, and final playtest sign-off. Found by keyword match on live');
+  lines.push('items not yet marked [STAFF], so confirm each one by hand.');
+  lines.push('');
+  if (!candidates.length) lines.push('None found.');
+  for (const { item, reasons } of candidates) {
+    const tags = markers(item);
+    const where = item.board_scope === 'staging' ? ' (staging board)' : '';
+    lines.push(`- **${item.title}** \`${item.short_id}\`${tags.length ? ` ${tags.join(' ')}` : ''}${where}: ${reasons.join(', ')}`);
+  }
+  lines.push('');
+  const gaps = findGaps(boards.public, [...boards.public, ...boards.staging, ...boards.archived]);
+  lines.push('## Gaps');
+  lines.push('');
+  lines.push('**Public groups with no networking/replication tasks** (no item in the group mentions networking,');
+  lines.push('replication, multiplayer, netcode, server/client, sync, RPCs, latency or lag):');
+  lines.push('');
+  if (!gaps.noNetworking.length) lines.push('- None: every public group mentions networking somewhere.');
+  for (const g of gaps.noNetworking) lines.push(`- ${g.title} \`${g.short_id}\` (${countItems([g]).total} items)`);
+  lines.push('');
+  lines.push('**Foundation groups Tether-1 to Tether-3** (all boards, including archived):');
+  lines.push('');
+  for (const f of gaps.foundations) {
+    if (!f.matches.length) {
+      lines.push(`- Tether-${f.n}: missing (no item titled "Tether-${f.n} ...")`);
+      continue;
+    }
+    for (const m of f.matches) {
+      const c = countItems([m]);
+      const where = m.archived ? 'archived' : `${m.board_scope} board`;
+      lines.push(`- ${m.title} \`${m.short_id}\`: ${m.status}, ${where}; ${c.total} items (${c.done} done, ${c.open} open)`);
+    }
+  }
+  lines.push('');
+  return lines;
+}
+
+function auditJson(boards) {
+  const gaps = findGaps(boards.public, [...boards.public, ...boards.staging, ...boards.archived]);
+  return {
+    staff_only_candidates: findStaffOnlyCandidates([...boards.public, ...boards.staging]).map(({ item, reasons }) => ({
+      id: item.id,
+      short_id: item.short_id,
+      title: item.title,
+      reasons,
+    })),
+    gaps: {
+      groups_without_networking: gaps.noNetworking.map((g) => ({ id: g.id, short_id: g.short_id, title: g.title })),
+      foundations: gaps.foundations.map((f) => ({
+        group: `Tether-${f.n}`,
+        found: f.matches.map((m) => ({
+          id: m.id,
+          short_id: m.short_id,
+          title: m.title,
+          status: m.status,
+          board_scope: m.board_scope,
+          archived: m.archived,
+          ...countItems([m]),
+        })),
+      })),
+    },
+  };
+}
+
 export function markers(item) {
   const m = [];
   if (item.staff_only) m.push('[STAFF]');
@@ -265,6 +433,7 @@ export function renderBoardMarkdown({ board, project, target, exportedAt }) {
     }
     lines.push('');
   }
+  lines.push(...renderAuditSections(boards));
   return lines.join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
@@ -287,6 +456,7 @@ export function boardToJson({ board, project, target, exportedAt }) {
       archived: countItems(boards.archived).total,
       groups: boards.public.map((g) => ({ id: g.id, short_id: g.short_id, title: g.title, ...countItems([g]) })),
     },
+    ...auditJson(boards),
     tree: strip(board.roots),
   };
 }
