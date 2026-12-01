@@ -70,8 +70,8 @@ const GOVERNANCE_ROWS = [
     title: 'Founder compensation',
     paragraphs: [
       'Studio support (donations) will never go to the founder as personal income.',
-      'The founder will only take a living wage from the company once the studio is generating enough revenue to pay every employee a family-supporting wage. That living wage will be set at a level that can support a family of five.',
-      'Until that point, any personal funding the founder needs comes from a completely separate personal runway path that is kept outside of project and studio support funds.',
+      'The founder takes no salary from the studio yet. Once the studio earns enough profit from its games to hire him, he will take a salary from that profit so he can work on Together Forge full time. Donations still never go to him, even then.',
+      'Until then, any personal support for the founder goes through the separate Founder Runway, kept apart from studio funds. His salary, when it starts, will be shown on this page like everything else.',
     ],
   },
   {
