@@ -39,3 +39,6 @@ supabase/.env.production
 supabase/.temp/
 supabase/.branches/
 tmp/
+
+# Local task-board exports and change lists (may hold staff-only items)
+.local/
