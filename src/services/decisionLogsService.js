@@ -21,7 +21,7 @@ export const FALLBACK_DECISION_LOGS = [
     date: '2026-07-15',
     title: 'Studio support builds projects, not founder pay',
     category: 'Governance',
-    body: 'Together Forge project support funds development and operations only. Founder living wage comes from profits once the studio can pay all employees a family-supporting wage, or from a separate personal runway path that is not project funds.',
+    body: 'Together Forge project support funds development and operations only. The founder takes a salary only once the studio earns enough profit from its games to hire him, and it comes from that profit, never from donations. Until then, personal support for the founder goes through the separate Founder Runway, not project funds.',
     archived: false,
   },
   {
