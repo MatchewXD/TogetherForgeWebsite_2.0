@@ -95,7 +95,8 @@ supabase/
   sql/                     hand-applied, idempotent SQL scripts (schema, RLS, RPCs, data fixes);
                            apply order and troubleshooting in supabase/sql/README.md
   functions/               Edge Functions (claim-task, create-checkout, stripe-webhook, kofi-webhook,
-                           submit-volunteer-application, submit-concern-report, idea-* AI tools, ...)
+                           submit-volunteer-application, submit-concern-report,
+                           submit-contact-message, idea-* AI tools, ...)
   functions/_shared/       shared Edge code (origin allowlist, auth, rate limiting, Turnstile, ...)
 docs/                      staging isolation, Stripe setup/deploy, manual QA checklist, load check
 public/                    static assets (images in .png + .webp), boot.js, _headers
@@ -120,7 +121,8 @@ schema snapshot and is out of date; trust `supabase/sql` instead.
   local schema tooling in the repo.
 - **Row Level Security:** tables are created with RLS enabled in their SQL scripts; anon/authenticated get only the grants
   they need, and privileged writes go through `security definer` RPCs or Edge Functions using the
-  service role (e.g. task claims via `claim-task`, Get Involved / concern forms via their functions).
+  service role (e.g. task claims via `claim-task`, Get Involved / concern / Contact forms via their functions;
+  Contact messages land in `contact_messages`, staff-read only).
   Staff checks use `is_staff()` / `is_project_staff()`. `task_claims` and `activity_log` use
   column-level SELECT grants (`supabase_claims_activity_lockdown.sql`): never select `notes`,
   `submission_evidence`, `review_feedback` or `metadata` from the client; use the

@@ -70,6 +70,7 @@ import ShowcaseTab from './moderator/ShowcaseTab';
 import SuggestedTasksTab from './moderator/SuggestedTasksTab';
 import VolunteersTab from './moderator/VolunteersTab';
 import ConcernsTab from './moderator/ConcernsTab';
+import ContactTab from './moderator/ContactTab';
 import RolesTab from './moderator/RolesTab';
 import {
   TABS,
@@ -1073,7 +1074,8 @@ const ModeratorDashboard = () => {
           tab !== 'errors' &&
           tab !== 'volunteers' &&
           tab !== 'suggested' &&
-          tab !== 'concerns' && (
+          tab !== 'concerns' &&
+          tab !== 'contact' && (
           <LoadingScreen variant="section" message="Loading…" />
         )}
 
@@ -1085,6 +1087,8 @@ const ModeratorDashboard = () => {
         {tab === 'polls' && <PollsPanel />}
 
         {tab === 'errors' && <ErrorsPanel />}
+
+        {tab === 'contact' && <ContactTab />}
 
         {tab === 'credit' && (
           <section aria-labelledby="credit-heading">
