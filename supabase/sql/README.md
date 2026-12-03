@@ -409,3 +409,10 @@ supabase db query --linked -f supabase/sql/supabase_task_limit_bypass.sql
 - Run it **after** `supabase_votes_likes_lockdown.sql`.
 - Run on **staging first**, then production. Verify with the queries at the end of the file.
 - Until it runs, the site's Trending sort falls back to Newest.
+
+## Contact messages (run on every project)
+
+`supabase_contact_messages.sql` (Forge #422) adds `contact_messages` for the Contact page. The `submit-contact-message` Edge Function writes it with the service role and emails `contact@togetherforge.net`; anon and members have no insert or read. Staff (`is_staff()`) read it in the Moderator "Contact" tab and mark messages handled through `set_contact_message_handled(p_id, p_handled)`. Re-runnable.
+
+- Needs `is_staff()` (`supabase_role_management.sql`).
+- Run on **staging first**, then production, then deploy `submit-contact-message` (`--no-verify-jwt`) to the same project.

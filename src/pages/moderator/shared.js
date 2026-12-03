@@ -22,6 +22,7 @@ import {
   LayoutGrid,
   ClipboardList,
   Mail,
+  Inbox,
   UserCog,
 } from 'lucide-react';
 import {
@@ -45,6 +46,7 @@ export const TABS = [
   { id: 'expenses', label: 'Studio expenses', icon: Receipt },
   { id: 'scope', label: 'Scope help', icon: SplitSquareVertical },
   { id: 'restrictions', label: 'Claim restrict', icon: Ban },
+  { id: 'contact', label: 'Contact', icon: Inbox },
   { id: 'reports', label: 'Reports', icon: Flag },
   { id: 'bugs', label: 'Bugs', icon: Bug },
   { id: 'errors', label: 'Site errors', icon: TriangleAlert },

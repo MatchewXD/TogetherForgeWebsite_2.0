@@ -7,10 +7,12 @@ import LoadingScreen from '../components/ui/LoadingScreen';
 import { DISCORD_URL, X_URL } from '../constants/communityLinks';
 import XLink from '../components/ui/XLink';
 import { useReportConcern } from '../context/ReportConcernContext';
-
-const NAME_MAX = 80;
-const EMAIL_MAX = 254;
-const MESSAGE_MAX = 2000;
+import {
+  submitContactMessage,
+  CONTACT_NAME_MAX as NAME_MAX,
+  CONTACT_EMAIL_MAX as EMAIL_MAX,
+  CONTACT_MESSAGE_MAX as MESSAGE_MAX,
+} from '../services/contactService';
 
 const Contact = () => {
   const { openReportConcern } = useReportConcern();
@@ -21,6 +23,9 @@ const Contact = () => {
     email: '',
     message: '',
   });
+  // Honeypot: hidden from people, bots fill it in
+  const [honeypot, setHoneypot] = useState('');
+  const [sending, setSending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
 
@@ -48,33 +53,30 @@ const Contact = () => {
     };
   }, []);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (sending) return;
     setError('');
     if (!user) {
       setError('Sign in to send a message.');
       return;
     }
-    const name = String(formData.name || '').trim().slice(0, NAME_MAX);
-    const email = String(formData.email || '').trim().slice(0, EMAIL_MAX);
-    const message = String(formData.message || '').trim().slice(0, MESSAGE_MAX);
-    if (!message) {
+    if (!String(formData.message || '').trim()) {
       setError('Please enter a message.');
       return;
     }
-    const submissions = JSON.parse(
-      localStorage.getItem('tf_contact_messages') || '[]'
-    );
-    submissions.push({
-      name,
-      email,
-      message,
-      userId: user.id,
-      timestamp: Date.now(),
-    });
-    localStorage.setItem('tf_contact_messages', JSON.stringify(submissions));
-    setSubmitted(true);
-    setFormData({ name: '', email: user.email || '', message: '' });
+    setSending(true);
+    try {
+      const result = await submitContactMessage({ ...formData, honeypot });
+      if (result.ok) {
+        setSubmitted(true);
+        setFormData({ name: '', email: user.email || '', message: '' });
+      } else {
+        setError(result.error);
+      }
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -123,8 +125,19 @@ const Contact = () => {
               </Link>
             </div>
           ) : submitted ? (
-            <div className="text-center py-10 text-neon-cyan">
-              Thank you! Your message has been received.
+            <div role="status" className="text-center py-10 space-y-4">
+              <h2 className="text-xl font-bold text-neon-cyan">Message sent</h2>
+              <p className="text-sm text-text-secondary max-w-md mx-auto leading-relaxed">
+                Thanks for writing. Your message went to the Together Forge team,
+                and we will reply to the email address you gave.
+              </p>
+              <button
+                type="button"
+                onClick={() => setSubmitted(false)}
+                className="text-sm text-text-secondary hover:text-neon-cyan transition-colors underline-offset-4 hover:underline"
+              >
+                Send another message
+              </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-8">
@@ -137,10 +150,14 @@ const Contact = () => {
                 </p>
               )}
               <div>
-                <label className="block text-sm font-mono tracking-widest mb-2 text-neon-cyan">
+                <label
+                  htmlFor="contact-name"
+                  className="block text-sm font-mono tracking-widest mb-2 text-neon-cyan"
+                >
                   NAME
                 </label>
                 <input
+                  id="contact-name"
                   type="text"
                   required
                   maxLength={NAME_MAX}
@@ -156,10 +173,14 @@ const Contact = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-mono tracking-widest mb-2 text-neon-cyan">
+                <label
+                  htmlFor="contact-email"
+                  className="block text-sm font-mono tracking-widest mb-2 text-neon-cyan"
+                >
                   EMAIL
                 </label>
                 <input
+                  id="contact-email"
                   type="email"
                   required
                   maxLength={EMAIL_MAX}
@@ -175,10 +196,14 @@ const Contact = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-mono tracking-widest mb-2 text-neon-cyan">
+                <label
+                  htmlFor="contact-message"
+                  className="block text-sm font-mono tracking-widest mb-2 text-neon-cyan"
+                >
                   MESSAGE
                 </label>
                 <textarea
+                  id="contact-message"
                   rows="8"
                   required
                   maxLength={MESSAGE_MAX}
@@ -196,11 +221,24 @@ const Contact = () => {
                   {formData.message.length}/{MESSAGE_MAX}
                 </p>
               </div>
+              <div className="hidden" aria-hidden="true">
+                <label>
+                  Website
+                  <input
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                  />
+                </label>
+              </div>
               <button
                 type="submit"
-                className="btn-primary btn-neon w-full py-5 text-lg"
+                disabled={sending}
+                className="btn-primary btn-neon w-full py-5 text-lg disabled:opacity-60"
               >
-                SEND MESSAGE
+                {sending ? 'SENDING…' : 'SEND MESSAGE'}
               </button>
             </form>
           )}
