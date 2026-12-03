@@ -18,7 +18,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function clean(value, max) {
   return String(value ?? '')
-    .replace(/\u0000/g, '')
+    .split(String.fromCharCode(0))
+    .join('')
     .trim()
     .slice(0, max);
 }
