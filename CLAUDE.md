@@ -91,6 +91,8 @@ src/
   lib/                     supabase client, error reporter, Turnstile, lazy page loader
   __tests__/               all unit/component tests (*.test.js / *.test.jsx)
 api/og.js                  Vercel function: share-preview HTML for crawlers (see vercel.json rewrites)
+api/health.js              Vercel function: uptime-monitor health check (no DB; ?deep=1 checks
+                           Supabase, edge-cached 60s). See docs/MONITORING_AND_BACKUPS.md
 supabase/
   sql/                     hand-applied, idempotent SQL scripts (schema, RLS, RPCs, data fixes);
                            apply order and troubleshooting in supabase/sql/README.md
@@ -98,7 +100,8 @@ supabase/
                            submit-volunteer-application, submit-concern-report,
                            submit-contact-message, idea-* AI tools, ...)
   functions/_shared/       shared Edge code (origin allowlist, auth, rate limiting, Turnstile, ...)
-docs/                      staging isolation, Stripe setup/deploy, manual QA checklist, load check
+docs/                      staging isolation, Stripe setup/deploy, manual QA checklist, load check,
+                           monitoring/alerts/backups (MONITORING_AND_BACKUPS.md)
 public/                    static assets (images in .png + .webp), boot.js, _headers
 security-headers.mjs       single source for CSP/security headers (dev, preview)
 ```
