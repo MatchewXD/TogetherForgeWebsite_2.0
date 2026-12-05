@@ -54,6 +54,10 @@ Other repo tooling (not part of verification):
 
 - `node scripts/staging-load-check.mjs`: read-mostly load probe against **staging only** (reads
   `.env.staging`, aborts if the URL is not staging). See `docs/STAGING_LOAD_CHECK.md`.
+- `node scripts/staging-spike-test.mjs [--visitors 1500] [--ramp 180] [--mix before|after] [--signups N]`:
+  launch-rush burst test, **staging only** (refuses any other URL). Writes heartbeat rows with
+  `spiketest*` session keys and, with `STAGING_SERVICE_ROLE_KEY` set, temporary test accounts it
+  deletes afterwards. Results in `.local/spike/`. See `docs/LAUNCH_SPIKE_PLAN.md`.
 - `scripts/apply-staging-sql.ps1`: applies `supabase/sql` in order to the **linked** Supabase project.
 - `scripts/apply-hardening.ps1 -Target staging|production`: applies hardening SQL and redeploys
   browser-facing Edge Functions. Staging first.
@@ -104,8 +108,9 @@ supabase/
                            submit-contact-message, idea-* AI tools, ...)
   functions/_shared/       shared Edge code (origin allowlist, auth, rate limiting, Turnstile, ...)
 docs/                      staging isolation, Stripe setup/deploy, manual QA checklist, load check,
-                           monitoring/alerts/backups (MONITORING_AND_BACKUPS.md)
-public/                    static assets (images in .png + .webp), boot.js, _headers
+                           monitoring/alerts/backups (MONITORING_AND_BACKUPS.md), launch spike plan
+public/                    static assets (the .webp images the site uses), boot.js, _headers
+art/masters/               full-size PNG masters of public/images (not deployed)
 security-headers.mjs       single source for CSP/security headers (dev, preview)
 ```
 
@@ -157,7 +162,7 @@ schema snapshot and is out of date; trust `supabase/sql` instead.
   hosted projects use `supabase secrets set`. Checklists: `supabase/.env.staging.example`,
   `supabase/.env.production.example`.
 - Feature flags: `VITE_ENABLE_DONATIONS`, `VITE_ENABLE_RUNWAY`, `VITE_ENABLE_POLLS`,
-  `VITE_ENABLE_CLAIMS`, `VITE_TURNSTILE_SITE_KEY` (client) mirrored by `ENABLE_*` / `TURNSTILE_SECRET_KEY`
+  `VITE_ENABLE_CLAIMS`, `VITE_SPIKE_MODE` (forces rush mode, see below), `VITE_TURNSTILE_SITE_KEY` (client) mirrored by `ENABLE_*` / `TURNSTILE_SECRET_KEY`
   on the Edge side. Parsing lives in `src/constants/*Enabled.js` and `supabase/functions/_shared/`.
 - **Never commit secrets.** `.env`, `.env.local`, `.env.staging`, `.env.production`, `supabase/.env*`
   are gitignored; don't read them into commits, logs or notes. Never put `sk_*`, `whsec_*`, the
@@ -189,28 +194,39 @@ schema snapshot and is out of date; trust `supabase/sql` instead.
   re-implementing them; fail closed.
 - SQL files: idempotent (`create ... if not exists`, `create or replace`), comment the purpose at the
   top, note "run on staging first".
-- Images: ship `.webp` alongside `.png` in `public/images/`.
+- Images: ship only the `.webp` in `public/images/`; keep the PNG master under `art/masters/images/`
+  (same sub-path) so it is not deployed.
 - User-facing copy is plain, calm and specific.
 - Commit messages: a short imperative sentence (e.g. "Hide completed tasks on the Task Map by
   default"), no type prefixes.
 
 ## Performance-sensitive areas (heavy launch traffic expected)
 
-- **Every visitor:** `TrafficBeacon` calls the `record_traffic_heartbeat` RPC every 40s
-  (`src/constants/traffic.js`). Keep it cheap; `supabase_scale_prep.sql` already throttled it.
+- **Every visitor:** `TrafficBeacon` calls the `record_traffic_heartbeat` RPC on each page and then
+  at the interval the server returns (`beat_ms`: 40 s normally, 90/180 s under load;
+  `supabase_launch_spike.sql`). Keep it cheap.
+- **Rush mode** (`src/utils/siteLoadMode.js`, hook `useSiteLoadMode`): a staff switch in
+  Moderator → Traffic (`site_load_settings.spike_mode`, delivered in every heartbeat reply) or
+  `VITE_SPIKE_MODE=true`. It stops the heartbeat (one check every 5 min), slows the staff Active-now
+  poll and skips the signed-in notices poll and page-change refresh. New per-visitor extras
+  (polls, live counts) must check `isSpikeMode()` and switch off; pages, sign-up and Get Involved
+  must never depend on it. Plan and launch-day checklist: `docs/LAUNCH_SPIKE_PLAN.md`.
 - **Realtime:** only signed-in members open a Realtime socket. `Navbar.jsx` subscribes to their own
   `profiles` row (`id=eq.<uid>`) and `UserNoticesContext.jsx` to their own `dashboard_notices`.
   Never add an unfiltered channel or one for signed-out visitors: each open socket counts against
   the Supabase plan's concurrent Realtime connection limit.
-- **Signed-in notices poll:** `UserNoticesContext.jsx` refreshes every 30s and on each page change
-  (about 8 requests per refresh). Its services load on demand so they stay out of the first bundle;
+- **Signed-in notices poll:** `UserNoticesContext.jsx` refreshes every 120 s (`NOTICES_POLL_MS`;
+  Realtime covers dashboard notices) and on each page change (about 8 requests per refresh). Its services load on demand so they stay out of the first bundle;
   keep the app shell free of service imports that only signed-in members need.
 - **Ideas listing:** `GameIdeas` uses the paginated `ideasService.getIdeasListingPage`. Its
   Trending sort reads the denormalized `ideas.trending_score`, refreshed hourly by pg_cron
   (`supabase_ideas_trending.sql`); never compute it per request from `votes`. The older
   `getIdeasListing()` (all ideas plus all comment ids, counted in JS) is still used by
   `contributorsService.js` and will grow with the tables.
-- **Home stats:** `get_public_community_stats` runs several `count(*)`s per call and is not cached.
+- **Home stats:** `get_public_community_stats` reads a one-row cache refreshed every minute by
+  pg_cron (`supabase_launch_spike.sql`); the client also keeps it 60 s per tab.
+- **Project ideas:** `getIdeasForProject` falls back to the newest `PROJECT_IDEAS_FALLBACK_LIMIT`
+  project-linked ideas when the exact filter is empty; never scan the whole `ideas` table.
 - **Edge Function cold starts:** `ai-token-status` showed multi-second tails in the staging load
   check; don't put Edge calls on the critical render path.
 - **Connections:** the staging project allows 60 Postgres connections; don't open a new Supabase

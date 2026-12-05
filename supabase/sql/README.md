@@ -140,6 +140,7 @@ Run **top to bottom**. Skip the “skip / optional” section unless you need th
 49. `supabase_security_audit_fixes.sql` — **run last**: staff-only direct claim/task writes, internal RPCs service-role only, safe auto-release / credit RPCs, private bug-report columns, join/scope request reads, storage limits (deploy the site code first)  
 50. `supabase_votes_likes_lockdown.sql` — **after the security audit fixes**: vote / like tables (`votes`, showcase likes, Founders Thoughts likes, comment likes, Open Question supports) readable only by their owner and staff; public totals from count columns and aggregate-only RPCs (deploy the site code first)  
 51. `supabase_ideas_trending.sql` — **after the votes lockdown**: `ideas.trending_score` (time-decayed likes, half-life 3 days, 30 day window) refreshed hourly by pg_cron for the Ideas page "Trending" sort  
+52. `supabase_launch_spike.sql` — **after `supabase_traffic.sql` and `supabase_scale_prep.sql`**: rush-mode switch, adaptive heartbeat, `traffic_pageviews` 90-day retention + daily rollup, cached Home stats (pg_cron)  
 
 ### After apply (optional cleanup)
 
@@ -260,6 +261,9 @@ supabase db query --linked -f supabase/sql/supabase_votes_likes_lockdown.sql
 
 # After the votes lockdown: Ideas Trending score + hourly refresh (Forge #245)
 supabase db query --linked -f supabase/sql/supabase_ideas_trending.sql
+
+# Launch spike readiness: rush mode, heartbeat throttle, traffic retention, Home stats cache (Forge #457)
+supabase db query --linked -f supabase/sql/supabase_launch_spike.sql
 ```
 
 **Optional on staging only:**
@@ -315,6 +319,7 @@ supabase db query --linked -f supabase/sql/supabase_task_limit_bypass.sql
 | `supabase_decision_logs.sql` | Staff-managed Transparency decision logs |
 | `supabase_studio_published_expenses.sql` | Published LLC operating expenses (Transparency; Relay Operating only) |
 | `supabase_traffic.sql` | Staff Traffic dashboard (first-party; staff aggregates only) |
+| `supabase_launch_spike.sql` | Rush mode switch, adaptive heartbeat, pageview retention/rollup, cached Home stats |
 | `supabase_staff_credit.sql` | Staff Grant Credit (off-site help; pending email bind; audit) |
 | `supabase_conduct.sql` | Staff Conduct queue (reports, strikes, restrictions; private) |
 | `supabase_claim_limit.sql` | **Superseded** by anti-hoarding |
@@ -380,6 +385,17 @@ supabase db query --linked -f supabase/sql/supabase_task_limit_bypass.sql
 ## Launch traffic indexes (run on every project)
 
 `supabase_launch_traffic_indexes.sql` (Forge #185) indexes `activity_log (user_id, created_at)` for `list_my_activity()` and `open_question_replies (user_id, hidden_at)` for hidden-reply notices. Both run for every signed-in member on the 30 second notices refresh. Re-runnable, no data or behaviour change. Run on **staging first**, then production, outside a traffic spike (plain `create index` briefly blocks writes to those two tables).
+
+## Launch spike readiness (run on every project)
+
+`supabase_launch_spike.sql` (Forge #457) prepares for a sudden rush (thousands of visitors in minutes). Full plan: `docs/LAUNCH_SPIKE_PLAN.md`. Re-runnable.
+
+- `site_load_settings` (one row): the **rush mode** switch and the heartbeat interval the server asks for. Staff flip it in Moderator → Traffic (`set_site_spike_mode`), or in the SQL Editor with `update public.site_load_settings set spike_mode = true, updated_at = now() where id = 1;`.
+- `record_traffic_heartbeat` now returns `{ ok, spike, beat_ms }`. Rush mode: writes nothing. Otherwise the shared sweep runs at most every 15 s and the interval grows with load (40 s under 300 active, 90 s under 1,000, else 180 s). "Active now" uses `beat_ms + 20 s` as its window.
+- `traffic_pageviews`: raw rows older than 90 days roll up into `traffic_pageviews_daily` / `traffic_visitors_daily` and are deleted daily by pg_cron (`tf-traffic-rollup`). `get_traffic_report` reads both.
+- `get_public_community_stats()` reads a one-row cache refreshed every minute by pg_cron (`tf-community-stats`); the counting moved to the internal `compute_public_community_stats()`.
+- Needs `pg_cron` (the file enables it), `is_staff()` and the traffic tables. The site code works with or without it.
+- Run on **staging first**, then production, outside a spike. Verify with the queries at the end of the file.
 
 ## Launch prep (run on every project)
 

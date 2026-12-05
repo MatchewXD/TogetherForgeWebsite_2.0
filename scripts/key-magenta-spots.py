@@ -2,7 +2,7 @@
 from pathlib import Path
 from PIL import Image
 
-src_dir = Path(__file__).resolve().parents[1] / "public/images/spot_illustrations/Get_Involved"
+src_dir = Path(__file__).resolve().parents[1] / "art/masters/images/spot_illustrations/Get_Involved"
 
 
 def key_magenta(img: Image.Image) -> Image.Image:

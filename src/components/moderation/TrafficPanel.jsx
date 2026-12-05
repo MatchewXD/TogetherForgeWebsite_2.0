@@ -7,8 +7,11 @@ import Card from '../ui/Card';
 import Button from '../ui/Buttons';
 import TimeSeriesChart from '../ui/dashboard/TimeSeriesChart';
 import { mergeTrafficPages } from '../../utils/trafficPageLabel';
+import RushModeCard from './RushModeCard';
+import useSiteLoadMode from '../../hooks/useSiteLoadMode';
 import {
   TRAFFIC_ACTIVE_POLL_MS,
+  TRAFFIC_ACTIVE_POLL_SPIKE_MS,
   TRAFFIC_DEFAULT_RANGE,
   TRAFFIC_RANGES,
   TRAFFIC_REPORT_POLL_MS,
@@ -69,6 +72,8 @@ const TrafficPanel = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [setupHint, setSetupHint] = useState(false);
+  const { spike } = useSiteLoadMode();
+  const activePollMs = spike ? TRAFFIC_ACTIVE_POLL_SPIKE_MS : TRAFFIC_ACTIVE_POLL_MS;
 
   const loadActive = useCallback(async () => {
     try {
@@ -105,7 +110,7 @@ const TrafficPanel = () => {
     void loadActive();
     const liveId = window.setInterval(() => {
       void loadActive();
-    }, TRAFFIC_ACTIVE_POLL_MS);
+    }, activePollMs);
     const reportId = window.setInterval(() => {
       void loadReport(range, { silent: true });
     }, TRAFFIC_REPORT_POLL_MS);
@@ -113,7 +118,7 @@ const TrafficPanel = () => {
       window.clearInterval(liveId);
       window.clearInterval(reportId);
     };
-  }, [range, loadReport, loadActive]);
+  }, [range, loadReport, loadActive, activePollMs]);
 
   const chartPoints = useMemo(() => {
     const key = metric === 'pageviews' ? 'pageviews' : 'concurrent';
@@ -188,6 +193,8 @@ const TrafficPanel = () => {
           {formatInt(activeNow)}
         </div>
       </Card>
+
+      <RushModeCard />
 
       <div>
         <p className="text-[10px] font-mono tracking-widest uppercase text-text-muted mb-2">
