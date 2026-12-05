@@ -144,6 +144,12 @@ export function normalizeProjectKeys(projectKey) {
   return [...new Set(keys)];
 }
 
+/**
+ * getIdeasForProject: when the exact project_id filter finds nothing, only the
+ * newest this-many ideas are checked for a key mismatch (never the whole table).
+ */
+export const PROJECT_IDEAS_FALLBACK_LIMIT = 200;
+
 /** Whether an idea row belongs to any of the given project keys. */
 export function ideaMatchesProject(idea, keys = []) {
   if (!idea || !keys.length) return false;
@@ -1171,23 +1177,26 @@ export const ideasService = {
         return this._withCreators(filterPublicIdeas(data));
       }
 
-      // Empty from server: verify with a full scan in case of key mismatch
-      // (e.g. stored uuid vs slug, whitespace). If still empty, return [].
-      const { data: all, error: allErr } = await supabase
+      // Empty from server: check recent project-linked ideas in case of a
+      // key mismatch (e.g. stored uuid vs slug, case, whitespace). Bounded so
+      // a project with no ideas never scans the whole table.
+      const { data: recent, error: recentErr } = await supabase
         .from('ideas')
         .select('*')
-        .order('created_at', { ascending: false });
+        .not('project_id', 'is', null)
+        .order('created_at', { ascending: false })
+        .limit(PROJECT_IDEAS_FALLBACK_LIMIT);
 
-      if (allErr) {
+      if (recentErr) {
         console.warn(
-          '[ideasService.getIdeasForProject] full scan after empty filter failed',
-          allErr
+          '[ideasService.getIdeasForProject] fallback after empty filter failed',
+          recentErr
         );
         return [];
       }
 
       const filtered = filterPublicIdeas(
-        (all || []).filter((idea) => ideaMatchesProject(idea, keys))
+        (recent || []).filter((idea) => ideaMatchesProject(idea, keys))
       );
       return this._withCreators(filtered);
     } catch (err) {
@@ -1196,16 +1205,17 @@ export const ideasService = {
         err
       );
 
-      // Column missing or query error → fetch all and filter in JS
-      const { data: all, error: allErr } = await supabase
+      // Column missing or query error → recent ideas, filtered in JS (bounded)
+      const { data: recent, error: recentErr } = await supabase
         .from('ideas')
         .select('*')
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(PROJECT_IDEAS_FALLBACK_LIMIT);
 
-      if (allErr) throw allErr;
+      if (recentErr) throw recentErr;
 
       const filtered = filterPublicIdeas(
-        (all || []).filter((idea) => ideaMatchesProject(idea, keys))
+        (recent || []).filter((idea) => ideaMatchesProject(idea, keys))
       );
       return this._withCreators(filtered);
     }

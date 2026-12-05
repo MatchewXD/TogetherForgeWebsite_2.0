@@ -18,6 +18,8 @@ vi.mock('../services/donationsService', () => ({
 import {
   assembleHomeActivity,
   getHomeCommunityStats,
+  HOME_STATS_CACHE_MS,
+  resetHomeStatsCacheForTests,
 } from '../services/communityStatsService';
 import {
   getPublicFundContributors,
@@ -26,12 +28,26 @@ import {
 
 describe('getHomeCommunityStats', () => {
   beforeEach(() => {
+    resetHomeStatsCacheForTests();
     rpc.mockReset();
     from.mockReset();
     getPublicFundContributors.mockReset();
     uniqueContributorsFromLocal.mockReset();
     getPublicFundContributors.mockResolvedValue({ items: [] });
     uniqueContributorsFromLocal.mockReturnValue([]);
+  });
+
+  it('reuses a server answer for 60 s, then asks again', async () => {
+    rpc.mockResolvedValue({
+      data: { members: 5, ideas_submitted: 1, supporters: 0, tasks_completed: 0 },
+      error: null,
+    });
+    const t0 = 1_000_000;
+    await getHomeCommunityStats({ now: t0 });
+    await getHomeCommunityStats({ now: t0 + HOME_STATS_CACHE_MS - 1 });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await getHomeCommunityStats({ now: t0 + HOME_STATS_CACHE_MS });
+    expect(rpc).toHaveBeenCalledTimes(2);
   });
 
   it('maps the public community stats RPC', async () => {

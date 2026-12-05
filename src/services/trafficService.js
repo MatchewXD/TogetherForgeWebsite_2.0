@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase';
 import { TRAFFIC_DEFAULT_RANGE, isTrafficRangeId } from '../constants/traffic';
 import { sanitizeTrafficPath } from '../utils/trafficPath';
 import { getTrafficSessionKey } from '../utils/trafficSession';
+import { applyHeartbeatReply } from '../utils/siteLoadMode';
 
 function isMissingRpc(error) {
   if (!error) return false;
@@ -81,17 +82,69 @@ export async function recordTrafficHeartbeat({
 } = {}) {
   try {
     const sessionKey = getTrafficSessionKey();
-    const { error } = await supabase.rpc('record_traffic_heartbeat', {
+    const { data, error } = await supabase.rpc('record_traffic_heartbeat', {
       p_session_key: sessionKey,
       p_path: sanitizeTrafficPath(path || '/'),
       p_is_pageview: Boolean(isPageview),
     });
-    if (error && !isMissingRpc(error)) {
-      console.warn('[traffic] heartbeat', error.message || error);
+    if (error) {
+      if (!isMissingRpc(error)) {
+        console.warn('[traffic] heartbeat', error.message || error);
+      }
+      return null;
     }
+    // The reply carries rush mode and the interval the server wants.
+    return applyHeartbeatReply(data);
   } catch {
     /* never break the site */
+    return null;
   }
+}
+
+function asSiteLoadSettings(raw) {
+  const row = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  return {
+    spikeMode: row.spike_mode === true,
+    beatMs: asInt(row.beat_ms) || 40000,
+    activeCount: asInt(row.active_count),
+    updatedAt: row.updated_at || null,
+  };
+}
+
+function siteLoadError(error) {
+  if (isMissingRpc(error)) {
+    const err = new Error(
+      'Rush mode is not set up yet. Apply supabase/sql/supabase_launch_spike.sql.'
+    );
+    err.code = 'TABLE_MISSING';
+    return err;
+  }
+  if (isStaffDenied(error)) {
+    const err = new Error('Staff only.');
+    err.code = 'STAFF_ONLY';
+    return err;
+  }
+  return new Error('Could not load rush mode.');
+}
+
+/** Staff: current rush-mode switch and heartbeat interval. */
+export async function getSiteLoadSettings() {
+  const { data, error } = await supabase.rpc('get_site_load_settings');
+  if (error) throw siteLoadError(error);
+  const settings = asSiteLoadSettings(data);
+  applyHeartbeatReply({ spike: settings.spikeMode, beat_ms: settings.beatMs });
+  return settings;
+}
+
+/** Staff: turn rush mode on or off. */
+export async function setSiteSpikeMode(on) {
+  const { data, error } = await supabase.rpc('set_site_spike_mode', {
+    p_on: Boolean(on),
+  });
+  if (error) throw siteLoadError(error);
+  const settings = asSiteLoadSettings(data);
+  applyHeartbeatReply({ spike: settings.spikeMode, beat_ms: settings.beatMs });
+  return settings;
 }
 
 export async function getTrafficActiveNow() {
@@ -140,6 +193,8 @@ export async function getTrafficReport(range = TRAFFIC_DEFAULT_RANGE) {
 export const trafficService = {
   recordTrafficHeartbeat,
   getTrafficActiveNow,
+  getSiteLoadSettings,
+  setSiteSpikeMode,
   getTrafficReport,
 };
 

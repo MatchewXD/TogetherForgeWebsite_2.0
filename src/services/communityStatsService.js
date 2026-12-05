@@ -12,6 +12,19 @@ import {
 } from './donationsService';
 
 const HOME_ACTIVITY_LIMIT = 6;
+
+/**
+ * Home stats change slowly; the server caches them for 60 s too
+ * (supabase_launch_spike.sql). Keep one copy per tab for 60 s so moving
+ * between pages and back to Home costs no request.
+ */
+export const HOME_STATS_CACHE_MS = 60_000;
+let homeStatsCache = null;
+
+/** Tests only. */
+export function resetHomeStatsCacheForTests() {
+  homeStatsCache = null;
+}
 const HOME_TASK_ACTIONS = [
   'claimed',
   'completed',
@@ -351,7 +364,17 @@ function mapRpc(row) {
  *   source: 'supabase'|'fallback',
  * }>}
  */
-export async function getHomeCommunityStats() {
+export async function getHomeCommunityStats({ now = Date.now() } = {}) {
+  if (homeStatsCache && now - homeStatsCache.at < HOME_STATS_CACHE_MS) {
+    return homeStatsCache.value;
+  }
+  const value = await loadHomeCommunityStats();
+  // Only a real server answer is cached; the fallback retries next time.
+  if (value.source === 'supabase') homeStatsCache = { at: now, value };
+  return value;
+}
+
+async function loadHomeCommunityStats() {
   try {
     const { data, error } = await supabase.rpc('get_public_community_stats');
     if (!error && data && typeof data === 'object') {

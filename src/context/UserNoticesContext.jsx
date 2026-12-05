@@ -26,6 +26,15 @@ import {
   summarizeUserNotices,
 } from '../utils/userNotices';
 import { EMPTY_STAFF_ATTENTION } from '../constants/staffAttention';
+import { isSpikeMode } from '../utils/siteLoadMode';
+
+/**
+ * Backup poll for notices. Realtime on dashboard_notices covers the inbox, so
+ * this only catches the rest (join requests, suggestions, claim notices).
+ * In rush mode the poll and the page-change refresh are skipped; Realtime,
+ * tab focus and explicit refreshes still work.
+ */
+export const NOTICES_POLL_MS = 120_000;
 
 /**
  * The notice services are only needed for signed-in members, so they load on
@@ -239,8 +248,10 @@ export function UserNoticesProvider({ children }) {
     };
     document.addEventListener('visibilitychange', onVisible);
     const poll = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void refresh();
-    }, 30000);
+      if (document.visibilityState === 'visible' && !isSpikeMode()) {
+        void refresh();
+      }
+    }, NOTICES_POLL_MS);
     const channel = supabase
       .channel(`dashboard-notices:${userId}`)
       .on(
@@ -273,7 +284,7 @@ export function UserNoticesProvider({ children }) {
       location.pathname.startsWith('/dashboard/');
     if (wasDashboard && !onDashboard) {
       markDashboardSeen();
-    } else if (userId) {
+    } else if (userId && !isSpikeMode()) {
       void refresh();
     }
   }, [location.pathname, markDashboardSeen, refresh, userId]);
