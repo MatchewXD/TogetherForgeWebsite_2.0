@@ -153,7 +153,7 @@ export function pageRequests(page, ctx = {}, opts = {}) {
       if (pid) {
         reqs.push(
           get('hub tasks', `/tasks?project_id=eq.${pid}&select=${TASK_SELECT}&order=sort_order.asc`),
-          get('hub dependencies', `/task_dependencies?select=task_id,depends_on_task_id`),
+          get('hub dependencies', `/task_dependencies?select=task_id,blocks_on_task_id&task_id=in.${taskIn}`),
           get('hub scope requests', `/task_scope_requests?project_id=eq.${pid}&select=id,task_id,status,created_at&limit=50`),
           get('hub activity', `/activity_log?project_id=eq.${pid}&select=id,user_id,action,target_type,target_id,target_title,created_at,profiles(username,avatar_url,pinned_badge_key)&order=created_at.desc&limit=25`),
           get('hub contributions', `/project_contributions?project_id=eq.${pid}&select=*&limit=50`),
