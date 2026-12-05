@@ -1,20 +1,24 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { getRouteMeta, SITE_NAME } from '../utils/routeMeta';
+import { getRouteMeta, normalizePath } from '../utils/routeMeta';
+import { applyDocumentMeta } from '../hooks/usePageMeta';
 
 /**
- * Sets document.title and the meta description for the current route.
- * Pages may still set a more specific title in their own effect; child
- * effects run after this one, so theirs wins.
+ * Sets the tab title, meta description and share tags for the current
+ * route (copy lives in utils/routeMeta.js). Pages with their own data (an
+ * idea, a profile) refine it with usePageMeta; their effects run after this
+ * one, so theirs wins.
  */
 export default function RouteMeta() {
   const { pathname } = useLocation();
 
   useEffect(() => {
     const meta = getRouteMeta(pathname);
-    document.title = meta.title ? `${meta.title} | ${SITE_NAME}` : SITE_NAME;
-    const tag = document.querySelector('meta[name="description"]');
-    if (tag && meta.description) tag.setAttribute('content', meta.description);
+    applyDocumentMeta({
+      title: meta.title,
+      description: meta.description,
+      path: normalizePath(pathname) === '/' ? '/' : pathname,
+    });
   }, [pathname]);
 
   return null;

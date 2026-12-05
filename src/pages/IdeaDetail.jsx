@@ -62,6 +62,8 @@ import { listForgeAwardsForTargets } from '../services/forgeMarksService';
 import ReportContentButton from '../components/conduct/ReportContentButton';
 import OpenConductCaseButton from '../components/conduct/OpenConductCaseButton';
 import useIsModerator from '../hooks/useIsModerator';
+import usePageMeta from '../hooks/usePageMeta';
+import { ideaDescription } from '../utils/routeMeta';
 
 const IdeaDetail = () => {
   const { id } = useParams();
@@ -87,6 +89,17 @@ const IdeaDetail = () => {
   const voteBusyRef = useRef(false);
 
   const ideaId = Number.parseInt(String(id), 10);
+
+  usePageMeta(
+    idea?.title
+      ? {
+          title: idea.title,
+          description: ideaDescription(
+            idea.summary || idea.description || idea.problem_statement
+          ),
+        }
+      : null
+  );
 
   // Load user + whether they already voted (server truth)
   useEffect(() => {

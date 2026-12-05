@@ -93,6 +93,39 @@
       "destination": "/api/og?type=project&slug=:slug"
     },
     {
+      "source": "/u/:username([A-Za-z0-9_]+)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Discordbot|Twitterbot|facebookexternalhit|Facebot|Slackbot|LinkedInBot|WhatsApp|TelegramBot|Pinterestbot|redditbot|Mastodon|Bluesky|Embedly|Iframely|SkypeUriPreview).*"
+        }
+      ],
+      "destination": "/api/og?type=profile&username=:username"
+    },
+    {
+      "source": "/profile/:username([A-Za-z0-9_]+)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Discordbot|Twitterbot|facebookexternalhit|Facebot|Slackbot|LinkedInBot|WhatsApp|TelegramBot|Pinterestbot|redditbot|Mastodon|Bluesky|Embedly|Iframely|SkypeUriPreview).*"
+        }
+      ],
+      "destination": "/api/og?type=profile&username=:username"
+    },
+    {
+      "source": "/:path((?!api/|assets/).*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Discordbot|Twitterbot|facebookexternalhit|Facebot|Slackbot|LinkedInBot|WhatsApp|TelegramBot|Pinterestbot|redditbot|Mastodon|Bluesky|Embedly|Iframely|SkypeUriPreview).*"
+        }
+      ],
+      "destination": "/api/og?type=page&path=/:path"
+    },
+    {
       "source": "/((?!assets/).*)",
       "destination": "/index.html"
     }

@@ -1,15 +1,23 @@
 /**
- * Vercel Function: share previews for a single idea or project.
+ * Vercel Function: share previews for link unfurlers.
  *
  * The site is a single-page app, so link unfurlers (Discord, X, Slack, ...)
- * only ever saw the generic site card. vercel.json sends those crawlers here
- * for /ideas/:id and /projects/:slug; everyone else still gets the app.
+ * would only ever see the generic site card. vercel.json sends those crawlers
+ * here: /ideas/:id, /projects/:slug and /u/:username (or /profile/:username)
+ * read the public row; every other path (type=page) uses the shared route
+ * table in src/utils/routeMeta.js. Everyone else still gets the app.
  *
  * Reads public rows with the anon key (same access as any visitor). Any
  * failure falls back to the generic card, never an error page.
  */
 
-import { ideaMeta, projectMeta, renderOgHtml } from './_lib/ogHtml.js';
+import {
+  ideaMeta,
+  pageMeta,
+  profileMeta,
+  projectMeta,
+  renderOgHtml,
+} from './_lib/ogHtml.js';
 
 const SUPABASE_URL = (
   process.env.VITE_SUPABASE_URL ||
@@ -50,11 +58,25 @@ export async function resolveMeta(params) {
     ).catch(() => null);
     return projectMeta(row, slug);
   }
-  return { path: '/', type: 'website' };
+  if (type === 'profile') {
+    const username = params.get('username') || '';
+    if (!/^[A-Za-z0-9_]{1,40}$/.test(username)) return profileMeta(null, 'unknown');
+    const row = await fetchRow(
+      'profiles',
+      `select=username,bio,avatar_url,moderation_status&username=eq.${username}`
+    ).catch(() => null);
+    return profileMeta(row, username);
+  }
+  if (type === 'page') {
+    const path = params.get('path') || '/';
+    // App paths only: letters, digits, "-", "_", "/" (anything else → home card)
+    return pageMeta(/^\/[A-Za-z0-9/_-]{0,200}$/.test(path) ? path : '/');
+  }
+  return pageMeta('/');
 }
 
 export default async function handler(req, res) {
-  let meta = { path: '/', type: 'website' };
+  let meta = pageMeta('/');
   try {
     const params = new URL(req.url || '/', 'http://localhost').searchParams;
     meta = await resolveMeta(params);
