@@ -1,8 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
+const setSiteSpikeMode = vi.fn(async (on) => ({
+  spikeMode: on,
+  beatMs: 40000,
+  activeCount: 0,
+  updatedAt: null,
+}));
+
 vi.mock('../services/trafficService', () => ({
+  getSiteLoadSettings: vi.fn(async () => ({
+    spikeMode: false,
+    beatMs: 40000,
+    activeCount: 3,
+    updatedAt: null,
+  })),
+  setSiteSpikeMode: (...args) => setSiteSpikeMode(...args),
   getTrafficActiveNow: vi.fn(async () => ({
     activeNow: 3,
     signedIn: 1,
@@ -54,5 +68,22 @@ describe('TrafficPanel', () => {
     expect(
       screen.queryByText(/First-party counts for planning spikes/i)
     ).not.toBeInTheDocument();
+  });
+
+  it('turns rush mode on after a confirm', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(
+      <MemoryRouter>
+        <TrafficPanel />
+      </MemoryRouter>
+    );
+    const button = await screen.findByRole('button', { name: 'Turn on rush mode' });
+    fireEvent.click(button);
+    expect(confirm).toHaveBeenCalled();
+    expect(
+      await screen.findByRole('button', { name: 'Turn off rush mode' })
+    ).toBeInTheDocument();
+    expect(setSiteSpikeMode).toHaveBeenCalledWith(true);
+    confirm.mockRestore();
   });
 });

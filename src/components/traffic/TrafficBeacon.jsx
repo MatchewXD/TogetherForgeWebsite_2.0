@@ -1,15 +1,22 @@
 /**
  * Lightweight first-party heartbeat. Failures are swallowed.
  * Skips the Moderator Traffic tab so staff viewing it do not inflate Active now.
+ *
+ * The interval comes from the server (beat_ms in the reply: 40 s normally,
+ * longer under load). In rush mode nothing is sent except one check every
+ * few minutes (utils/siteLoadMode.js).
  */
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { TRAFFIC_HEARTBEAT_MS } from '../../constants/traffic';
 import {
   isModeratorTrafficTab,
   sanitizeTrafficPath,
 } from '../../utils/trafficPath';
 import { recordTrafficHeartbeat } from '../../services/trafficService';
+import {
+  nextHeartbeatDelayMs,
+  shouldSendHeartbeat,
+} from '../../utils/siteLoadMode';
 
 const TrafficBeacon = () => {
   const { pathname, search } = useLocation();
@@ -20,39 +27,65 @@ const TrafficBeacon = () => {
     if (typeof window === 'undefined') return undefined;
     if (isModeratorTrafficTab(pathname, search)) return undefined;
 
-    const path = sanitizeTrafficPath(pathname);
-    const isPageview = lastPath.current !== path;
-    lastPath.current = path;
-    lastBeat.current = Date.now();
-    void recordTrafficHeartbeat({ path, isPageview });
+    let timer = 0;
+    let stopped = false;
 
-    const tick = () => {
+    const schedule = () => {
+      if (stopped) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(tick, nextHeartbeatDelayMs());
+    };
+
+    const beat = (isPageview) => {
+      lastBeat.current = Date.now();
+      void Promise.resolve(
+        recordTrafficHeartbeat({
+          path: sanitizeTrafficPath(window.location.pathname),
+          isPageview,
+        })
+      ).finally(schedule);
+    };
+
+    function tick() {
       // Background tabs are not "active now" and must not keep writing
-      if (document.visibilityState === 'hidden') return;
+      if (document.visibilityState === 'hidden') {
+        schedule();
+        return;
+      }
       if (isModeratorTrafficTab(window.location.pathname, window.location.search)) {
         return;
       }
-      lastBeat.current = Date.now();
-      void recordTrafficHeartbeat({
-        path: sanitizeTrafficPath(window.location.pathname),
-        isPageview: false,
-      });
-    };
+      if (!shouldSendHeartbeat()) {
+        schedule();
+        return;
+      }
+      beat(false);
+    }
+
+    const path = sanitizeTrafficPath(pathname);
+    const isPageview = lastPath.current !== path;
+    lastPath.current = path;
+    if (shouldSendHeartbeat()) {
+      beat(isPageview);
+    } else {
+      schedule();
+    }
 
     // Returning to the tab: report presence again without waiting a full interval
     const onVisible = () => {
       if (
         document.visibilityState === 'visible' &&
-        Date.now() - lastBeat.current >= TRAFFIC_HEARTBEAT_MS
+        Date.now() - lastBeat.current >= nextHeartbeatDelayMs()
       ) {
+        window.clearTimeout(timer);
         tick();
       }
     };
 
-    const id = window.setInterval(tick, TRAFFIC_HEARTBEAT_MS);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
-      window.clearInterval(id);
+      stopped = true;
+      window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [pathname, search]);
