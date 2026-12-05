@@ -1,4 +1,4 @@
-# Pre-launch status (Forge #449, Dec 5 2026)
+# Pre-launch status (Forge #449, Dec 5 2026; Email section added by #461)
 
 One list of what is really left before going public. Checked from git, the Forge Desk reports of
 #150, #168, #185, #186, #223, #245, #352, #370, #422, and read-only queries against **staging**.
@@ -25,12 +25,17 @@ Staging = `qoriotympchrtxhjcfux`, production = `lbstantgrrrupzeasndg`.
       all 5 storage buckets limited to 5 MB images).
 - [x] No secrets in the repo; `npm audit` was clean at #168.
 
+**Order (do not skip ahead):** 1. merge the branch below → 2. apply/deploy on **staging** → 3.
+apply/deploy on **production** (including the #422 Contact SQL and Edge Function) → 4. **only then
+push `main`**. Pushing first ships a Contact page whose backend doesn't exist yet.
+
 ## Matt: merge
 
-- [ ] **Push `main`.** Local `main` is 16 commits ahead of `origin/main`. `origin/main` only has #150
-      and #168 (plus your Nov 19 fix `f052463`). Everything from #185 onward (#185, #186, #223,
-      #245, #352, #370, #422) is **not on GitHub and not deployed**. Do the #422 production steps
-      below **before** pushing, or the Contact page will show "could not be sent".
+- [ ] **Push `main` — last, after the production steps in "Matt: apply / deploy".** Local `main` is
+      16 commits ahead of `origin/main`. `origin/main` only has #150 and #168 (plus your Nov 19 fix
+      `f052463`). Everything from #185 onward (#185, #186, #223, #245, #352, #370, #422) is **not on
+      GitHub and not deployed**. If you push before the #422 production steps, the Contact page will
+      show "could not be sent".
 - [ ] **Merge `claude/task-353-ignore-worktrees`** (1 commit, not merged). It keeps `.worktrees/`
       (where Forge Desk's merge worktree now lives) out of vitest, oxlint, the dev watcher and git.
       Without it a vitest run from the repo folder may also run the merge worktree's copy.
@@ -83,8 +88,8 @@ supabase db query --linked -f supabase/sql/supabase_contact_messages.sql
 supabase functions deploy submit-contact-message --no-verify-jwt --project-ref lbstantgrrrupzeasndg
 ```
 
-Then push `main` (site deploy), fix the production Decision Log row the same way, and add
-`submit-contact-message` to `$Functions` in `scripts/apply-hardening.ps1`.
+**Only now** push `main` (this is the site deploy). Then fix the production Decision Log row the
+same way as on staging.
 
 ## Matt: decide / check
 
@@ -103,7 +108,7 @@ Then push `main` (site deploy), fix the production Decision Log row the same way
       `award`/`adjustment` rows, Completed claims with no reviewer, restrictions by non-staff);
       Auth settings (Confirm email on, Site URL and redirect URLs).
 - [ ] #185 plan checks: Supabase production on **Pro** and not paused, spend cap choice, custom SMTP
-      for sign-up emails and raised email rate limits; Vercel **Pro** (Hobby is non-commercial) with a
+      for sign-up emails and raised email rate limits (see "Email" below); Vercel **Pro** (Hobby is non-commercial) with a
       usage alert.
 - [ ] Anonymous Contact: the form requires sign-in today. Keep, or allow signed-out visitors?
 - [ ] Staff view of bug reporter emails (today only in the Supabase dashboard).
@@ -115,6 +120,102 @@ Then push `main` (site deploy), fix the production Decision Log row the same way
 - [ ] #185 options, none built: `traffic_pageviews` retention, notices poll 30 s → 60–120 s, cache
       Home stats, bound the `getIdeasForProject` full-table fallback.
 
+## Email (Forge #461: size the Resend plan)
+
+**Short answer: upgrade Resend to Pro before going public.** Free (100/day) runs out after roughly
+50–75 sign-ups in a day. Then confirmation emails stop for everyone, and nobody new can finish signing
+up until the next day. Also raise Supabase Auth's email rate limit (see step 3 below).
+
+### 1. Where the site sends email
+
+All of it goes through **one Resend account**. Edge Functions call the Resend API, and Supabase
+Auth sends through Resend SMTP. So **everything counts against the same Resend quota**.
+
+| Email | Sent by | Through | Who gets it |
+|---|---|---|---|
+| Sign-up confirmation | Supabase Auth on `signUp` (`Account.jsx`) | Auth custom SMTP → Resend* | New member (email + password only; Google/Discord/etc. OAuth sign-ups get none) |
+| Resend confirmation | `auth.resend({ type: 'signup' })` (`EmailConfirmation.jsx`, `ConnectedAccounts.jsx`) | Auth SMTP → Resend | Member who clicks "resend" |
+| Password reset | `resetPasswordForEmail` (`authPasswordService.js`) | Auth SMTP → Resend | Member |
+| Email change | `updateUser({ email })` (`authPasswordService.js`) | Auth SMTP → Resend | New address, plus the old one if "Secure email change" is on (2 emails) |
+| Magic link / OTP | **Not used**: the site never calls `signInWithOtp` | — | — |
+| Auth security notices (password/email changed) | Only if turned on in the dashboard (off by default) | Auth SMTP → Resend | Member |
+| Contact form (#422) | Edge Function `submit-contact-message` | Resend API (`RESEND_API_KEY`) | contact@ inbox (1 email; Reply-To = sender) |
+| Concern report | Edge Function `submit-concern-report` | Resend API | `REPORTS_EMAIL` + `FOUNDER_EMAIL` in one send, then a second "copy" to the founder if the two differ (2 sends, 3 recipients) |
+| Conduct notice | Edge Function `send-conduct-notice` (staff action) | Resend API | The member being warned/suspended (1 email) |
+
+\* The repo doesn't hold Auth's SMTP settings (they live in the dashboard). `src/lib/errorReporter.js`
+says the Auth SMTP provider is Resend, and `src/constants/authEmail.js` says Auth mail comes from
+`hello@togetherforge.net`. Confirm both on production with step 3.
+
+Nothing else uses `RESEND_API_KEY` or SMTP. `submit-volunteer-application` notifies a Discord
+webhook, not email. The function senders fall back to `onboarding@resend.dev` when
+`REPORTS_FROM_EMAIL` / `CONTACT_FROM_EMAIL` / `CONDUCT_FROM_EMAIL` aren't set. That sender only
+delivers to the Resend account owner's address, so set them to a verified `togetherforge.net`
+address on production.
+
+### 2. How many emails
+
+**Per new member, first week** (estimate):
+
+| Email | Per member |
+|---|---|
+| Sign-up confirmation (assume most use email + password) | ~0.9 |
+| Confirmation re-sends (didn't arrive / went to spam) | ~0.2 |
+| Password reset | ~0.1 |
+| Email change | ~0.02 |
+| Contact / concern / conduct (rare, rate-limited 5 per 15 min per sender) | ~0.05 |
+| **Total** | **~1.3 typical, plan for 2** |
+
+**Launch day:**
+
+| Sign-ups that day | Emails (1.3 / 2 per member) | Resend Free (100/day, 3,000/month) | Resend Pro ($20/mo, 50,000/month, no daily cap) |
+|---|---|---|---|
+| 1,000 | ~1,300 – 2,000 | **Fails** after ~50–75 sign-ups, and this one day uses the whole month's quota | Fine: 3–4% of the month |
+| 5,000 | ~6,500 – 10,000 | **Fails** after ~50–75 sign-ups | Fine: 13–20% of the month |
+
+Pro covers about 25,000–38,000 new members a month (50,000 ÷ 2 or ÷ 1.3). Above that, the next
+Resend tier is needed. Resend also limits API requests per second (2/s by default on every plan).
+Even 5,000 sign-ups with a busy peak hour is well under 1/s, so that's fine.
+
+**Supabase Auth's own limit is the other bottleneck.** With custom SMTP, Auth caps emails per hour
+for the whole project (the default is low, around 30/hour). If 20–25% of a launch day's sign-ups
+land in the busiest hour, that hour needs about 400 emails for 1,000 sign-ups and about 2,500 for
+5,000. Set "Rate limit for sending emails" to at least **2,500/hour** before launch. When it's
+exceeded, sign-ups fail with `over_email_send_rate_limit`, and the watchdog reports that as
+`auth_email` (`errorReporter.js`).
+
+### 3. Check on production (read-only, look and don't change)
+
+Supabase dashboard, production project `lbstantgrrrupzeasndg`:
+
+1. **Authentication → Emails → SMTP Settings**: "Enable Custom SMTP" should be **on**, with host
+   `smtp.resend.com`, port `465` (or `587`), username `resend`, and sender `hello@togetherforge.net` /
+   "Together Forge". If it's off, Auth uses Supabase's built-in mailer, which only sends a few emails
+   an hour and only to team addresses. Sign-ups would break at launch.
+2. **Authentication → Rate Limits**: read "Rate limit for sending emails" (per hour). It should be
+   ≥ 2,500 for launch (see above). This field only appears once custom SMTP is on.
+3. **Authentication → Sign In / Providers → Email**: "Confirm email" on (#168); note whether
+   "Secure email change" is on (it doubles email-change mail, which is fine).
+4. **Authentication → Emails → Templates**: confirm the links point at `https://togetherforge.net`.
+5. Do the same on staging (`qoriotympchrtxhjcfux`) for comparison.
+
+Resend dashboard: **Settings → Billing** (current plan), **Usage** (emails sent today / this month),
+**Domains** (`togetherforge.net` verified).
+
+Optional CLI alternative (read-only GET; needs a personal access token from Account → Access Tokens):
+
+```powershell
+curl.exe -s -H "Authorization: Bearer $env:SUPABASE_ACCESS_TOKEN" `
+  https://api.supabase.com/v1/projects/lbstantgrrrupzeasndg/config/auth |
+  ConvertFrom-Json | Select-Object smtp_host, smtp_port, smtp_user, smtp_admin_email, smtp_sender_name, rate_limit_email_sent, mailer_secure_email_change_enabled, mailer_autoconfirm
+```
+
+- [ ] **Upgrade Resend to Pro** before going public.
+- [ ] Production: custom SMTP is on and points at Resend; email rate limit raised to ≥ 2,500/hour.
+- [ ] Production secrets: set `REPORTS_FROM_EMAIL` (and optionally `CONTACT_FROM_EMAIL`,
+      `CONDUCT_FROM_EMAIL`) to a verified `@togetherforge.net` sender:
+      `supabase secrets list --project-ref lbstantgrrrupzeasndg` shows which are set.
+
 ## Still to build / do (open in main)
 
 - [ ] **Stock ~15–20 Easy tasks** across Art, Writing, Testing, Level Design (#186: staging had 4
@@ -124,6 +225,8 @@ Then push `main` (site deploy), fix the production Decision Log row the same way
 - [ ] Live click-through on staging with a fresh account, incl. mobile width (#186 couldn't).
 - [ ] Shrink `public/favicon.png` (352 kB) and remove unreferenced master PNGs (`public/images` is
       51 MB; 6 files over 1 MB under `spot_illustrations/`).
+- [ ] Add `submit-contact-message` to `$Functions` in `scripts/apply-hardening.ps1` (code change,
+      so future hardening runs redeploy it too; the manual deploy above covers launch).
 - [ ] Small: Edge Functions import `esm.sh/@supabase/supabase-js@2` unpinned (14 imports);
       `recompute_idea_tag_usage` still callable by any member; client-side "Discord or email"
       check on the volunteer form; the Open Work card shows a raw board path.
