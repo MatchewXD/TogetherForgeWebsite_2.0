@@ -2,7 +2,7 @@
  * Get Involved: a brand-new visitor sees concrete first steps with working links.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../services/volunteerService', () => ({
@@ -14,6 +14,7 @@ vi.mock('../utils/userNotices', () => ({
 }));
 
 import GetInvolved from '../pages/GetInvolved';
+import { DISCORD_URL, X_URL, YOUTUBE_URL } from '../constants/communityLinks';
 
 describe('GetInvolved start here', () => {
   it('shows first steps that link to sign-in, open work and ideas', () => {
@@ -42,5 +43,69 @@ describe('GetInvolved start here', () => {
     expect(
       screen.getByRole('link', { name: /^faq$/i }).getAttribute('href')
     ).toBe('/faq');
+  });
+});
+
+describe('GetInvolved spread the word', () => {
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <GetInvolved />
+      </MemoryRouter>
+    );
+
+  it('links the official YouTube, X and Discord from the shared config', () => {
+    renderPage();
+    const section = screen
+      .getByRole('heading', { name: /spread the word/i })
+      .closest('section');
+    const s = within(section);
+    expect(
+      s.getByRole('link', { name: /subscribe on youtube/i }).getAttribute('href')
+    ).toBe(YOUTUBE_URL);
+    expect(
+      s.getByRole('link', { name: /follow on x/i }).getAttribute('href')
+    ).toBe(X_URL);
+    expect(
+      s.getByRole('link', { name: /join the discord/i }).getAttribute('href')
+    ).toBe(DISCORD_URL);
+  });
+
+  it('copies the site link', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    renderPage();
+    fireEvent.click(
+      screen.getByRole('button', { name: /copy link to together forge/i })
+    );
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/`)
+    );
+    expect(await screen.findByRole('button', { name: /link copied/i })).toBeTruthy();
+  });
+
+  it('offers native share when the browser supports it', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    try {
+      renderPage();
+      fireEvent.click(screen.getByRole('button', { name: /share together forge/i }));
+      await waitFor(() => expect(share).toHaveBeenCalled());
+      expect(share.mock.calls[0][0].url).toBe(`${window.location.origin}/`);
+    } finally {
+      delete navigator.share;
+    }
+  });
+
+  it('has a quiet link to website suggestions', () => {
+    renderPage();
+    expect(
+      screen
+        .getByRole('link', { name: /suggest a website improvement/i })
+        .getAttribute('href')
+    ).toBe('/suggestions');
   });
 });

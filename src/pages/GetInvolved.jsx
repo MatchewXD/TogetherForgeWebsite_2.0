@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ExternalLink, Youtube } from 'lucide-react';
 
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Buttons';
@@ -17,7 +17,9 @@ import Modal from '../components/ui/Modal';
 import DiscordLink from '../components/ui/DiscordLink';
 import XLink from '../components/ui/XLink';
 import VolunteerOfferForm from '../components/getInvolved/VolunteerOfferForm';
+import ShareSiteButtons from '../components/getInvolved/ShareSiteButtons';
 import { COMMUNITY_MODERATOR_ACTIVITIES } from '../constants/volunteer';
+import { YOUTUBE_URL } from '../constants/communityLinks';
 import { signInPath } from '../utils/safeNextPath';
 
 const GET_INVOLVED_BANNER_SRC = '/images/Get_Involved_Background.webp';
@@ -489,9 +491,54 @@ const GetInvolved = () => {
             <Link to="/bugs/report" className="text-neon-cyan hover:underline">
               Report a bug
             </Link>
+            , or{' '}
+            <Link
+              to="/suggestions"
+              className="text-text-secondary hover:text-neon-cyan hover:underline"
+            >
+              suggest a website improvement
+            </Link>
             .
           </p>
         </section>
+
+        {/* Spread the word: the easiest help, about 30 seconds */}
+        <PathSection
+          id="spread-the-word"
+          headingId="spread-heading"
+          title="Spread the word"
+          layout="text-start"
+          after={
+            <div className="max-w-2xl mt-6 space-y-4">
+              <ShareSiteButtons />
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  variant="secondary"
+                  className="gap-2"
+                  href={YOUTUBE_URL}
+                  target="_blank"
+                >
+                  <Youtube className="w-4 h-4" aria-hidden />
+                  Subscribe on YouTube
+                  <ExternalLink className="w-3.5 h-3.5 opacity-80" aria-hidden />
+                </Button>
+                <XLink variant="button" labelKey="follow" />
+                <DiscordLink variant="button" labelKey="join" />
+              </div>
+            </div>
+          }
+        >
+          <p>
+            One of the best ways to help is to share Together Forge and
+            subscribe. The bigger the community gets, the more Together Forge
+            can build.
+          </p>
+          <p>
+            Share a video with a friend or a community you are part of,
+            subscribe on YouTube, follow on X, or join the Discord. It takes
+            about 30 seconds.
+          </p>
+        </PathSection>
 
         {/* 1 — text start (spot-end when art exists) */}
         <PathSection
