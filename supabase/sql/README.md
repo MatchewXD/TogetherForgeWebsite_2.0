@@ -385,6 +385,14 @@ supabase db query --linked -f supabase/sql/supabase_task_limit_bypass.sql
 
 `supabase_launch_prep.sql` removes direct browser inserts into `concern_reports` and `volunteer_applications` (the Edge Functions insert with the service role, so deploy `submit-concern-report` and `submit-volunteer-application` first), and adds the client error log (`log_client_error`, staff `get_client_errors`) behind the Moderator "Site errors" tab. Re-runnable.
 
+## Site errors timeline and watchdog (run on every project)
+
+`supabase_client_error_timeline.sql` (Forge #450) adds the staff-only `get_client_error_timeline(p_hours)` (errors per hour up to 3 days, per day beyond) behind the chart in Moderator → Site errors. Read-only, needs `supabase_launch_prep.sql`. Re-runnable. The tab hides the chart until it exists.
+
+`supabase_watchdog.sql` posts alerts to a private Discord channel every 5 minutes (pg_cron + pg_net; webhook in Vault). Setup steps are in its header and in `docs/MONITORING_AND_BACKUPS.md`.
+
+Run on **staging first**, then production.
+
 ## Security audit fixes (run on every project, last)
 
 `supabase_security_audit_fixes.sql` (Forge #168) closes the holes found in the pre-launch audit; the file header lists each one. Re-runnable. Run it after every other script, because older scripts used to create the policies it removes.

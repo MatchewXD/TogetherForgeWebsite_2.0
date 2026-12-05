@@ -1,6 +1,7 @@
 /**
  * Staff "Site errors" tab: browser-side errors reported by visitors,
- * grouped by message (public.get_client_errors).
+ * grouped by message (public.get_client_errors), with a per-hour/day
+ * chart on top (public.get_client_error_timeline) to spot spikes.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -8,7 +9,12 @@ import { RefreshCw } from 'lucide-react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
 import LoadingScreen from '../ui/LoadingScreen';
-import { supabase } from '../../lib/supabase';
+import ErrorTimeline from './ErrorTimeline';
+import {
+  fetchClientErrorTimeline,
+  fetchClientErrors,
+} from '../../services/siteErrorsService';
+import { fillErrorTimeline } from '../../utils/errorTimeline';
 
 const RANGES = [
   { hours: 24, label: '24 hours' },
@@ -36,24 +42,6 @@ function formatWhen(iso) {
   });
 }
 
-function isMissing(error) {
-  return /could not find the function|does not exist|schema cache|PGRST202|42883/i.test(
-    `${error?.code || ''} ${error?.message || ''}`
-  );
-}
-
-async function fetchClientErrors(hours) {
-  const { data, error } = await supabase.rpc('get_client_errors', {
-    p_hours: hours,
-    p_limit: 100,
-  });
-  if (error) {
-    if (isMissing(error)) return { rows: [], missing: true };
-    throw error;
-  }
-  return { rows: Array.isArray(data) ? data : [], missing: false };
-}
-
 export default function ErrorsPanel() {
   const [hours, setHours] = useState(72);
   const [rows, setRows] = useState([]);
@@ -61,14 +49,23 @@ export default function ErrorsPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [openKey, setOpenKey] = useState(null);
+  const [timeline, setTimeline] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const result = await fetchClientErrors(hours);
+      const [result, chart] = await Promise.all([
+        fetchClientErrors(hours),
+        // The chart is optional: an older database without the timeline RPC
+        // (or a failed request) still shows the grouped list.
+        fetchClientErrorTimeline(hours).catch(() => ({ rows: [], missing: true })),
+      ]);
       setRows(result.rows);
       setMissing(result.missing);
+      setTimeline(
+        chart.missing ? null : fillErrorTimeline(chart.rows, hours, Date.now())
+      );
     } catch (e) {
       setError(e?.message || 'Could not load site errors.');
     } finally {
@@ -123,6 +120,10 @@ export default function ErrorsPanel() {
           </button>
         </div>
       </div>
+
+      {!loading && !error && !missing && timeline && (
+        <ErrorTimeline buckets={timeline} hours={hours} />
+      )}
 
       {loading ? (
         <LoadingScreen variant="inline" message="Loading…" />
