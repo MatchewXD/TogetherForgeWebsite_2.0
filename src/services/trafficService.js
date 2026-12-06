@@ -8,6 +8,11 @@ import { TRAFFIC_DEFAULT_RANGE, isTrafficRangeId } from '../constants/traffic';
 import { sanitizeTrafficPath } from '../utils/trafficPath';
 import { getTrafficSessionKey } from '../utils/trafficSession';
 import { applyHeartbeatReply } from '../utils/siteLoadMode';
+import {
+  mapRushAutoSettings,
+  normalizeRushControl,
+  validateRushAutoSettings,
+} from '../utils/rushModeSettings';
 
 function isMissingRpc(error) {
   if (!error) return false;
@@ -38,6 +43,8 @@ export function mapTrafficActive(raw) {
     activeNow: asInt(row.active_now),
     signedIn: asInt(row.signed_in),
     guests: asInt(row.guests),
+    // Rush mode counts a 1-in-4 sample (Forge #467).
+    estimated: row.estimated === true,
   };
 }
 
@@ -108,6 +115,13 @@ function asSiteLoadSettings(raw) {
     beatMs: asInt(row.beat_ms) || 40000,
     activeCount: asInt(row.active_count),
     updatedAt: row.updated_at || null,
+    // false until supabase_rush_mode_auto.sql is applied (only the #457 switch).
+    autoReady: typeof row.rush_control === 'string',
+    rushControl: normalizeRushControl(row.rush_control),
+    autoActive: row.auto_active === true,
+    belowSince: row.below_since || null,
+    alertsReady: row.alerts_ready === true,
+    auto: mapRushAutoSettings(row),
   };
 }
 
@@ -136,7 +150,74 @@ export async function getSiteLoadSettings() {
   return settings;
 }
 
-/** Staff: turn rush mode on or off. */
+/** Staff: rush mode control, 'auto' | 'on' | 'off' (Forge #467). */
+export async function setSiteRushControl(mode) {
+  const { data, error } = await supabase.rpc('set_site_rush_control', {
+    p_mode: normalizeRushControl(mode),
+  });
+  if (error) throw siteLoadError(error);
+  const settings = asSiteLoadSettings(data);
+  applyHeartbeatReply({ spike: settings.spikeMode, beat_ms: settings.beatMs });
+  return settings;
+}
+
+/** Staff: automatic rush-mode thresholds. Validated here and on the server. */
+export async function setRushAutoSettings(input) {
+  const check = validateRushAutoSettings(input);
+  if (!check.ok) {
+    const err = new Error(check.error);
+    err.code = 'INVALID';
+    throw err;
+  }
+  const v = check.value;
+  const { data, error } = await supabase.rpc('set_rush_auto_settings', {
+    p_on_visitors: v.onVisitors,
+    p_off_visitors: v.offVisitors,
+    p_off_minutes: v.offMinutes,
+    p_jump_factor: v.jumpFactor,
+    p_jump_min_visitors: v.jumpMinVisitors,
+  });
+  if (error) {
+    if (/INVALID_THRESHOLDS/i.test(String(error.message || ''))) {
+      const err = new Error('The server refused those thresholds.');
+      err.code = 'INVALID';
+      throw err;
+    }
+    throw siteLoadError(error);
+  }
+  return asSiteLoadSettings(data);
+}
+
+export function mapRushModeEvents(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((e) => ({
+    id: e?.id ?? null,
+    startedAt: e?.started_at || null,
+    endedAt: e?.ended_at || null,
+    startedByAuto: e?.started_by_auto === true,
+    endedByAuto: e?.ended_by_auto === true,
+    startReason: typeof e?.start_reason === 'string' ? e.start_reason : '',
+    endReason: typeof e?.end_reason === 'string' ? e.end_reason : '',
+    startVisitors: asInt(e?.start_visitors),
+    peakVisitors: asInt(e?.peak_visitors),
+    peakAt: e?.peak_at || null,
+    endVisitors: e?.end_visitors === null || e?.end_visitors === undefined ? null : asInt(e.end_visitors),
+  }));
+}
+
+/** Staff: recent rush-mode periods, newest first. [] when not set up yet. */
+export async function listRushModeEvents(limit = 10) {
+  const { data, error } = await supabase.rpc('list_rush_mode_events', {
+    p_limit: Math.min(100, Math.max(1, Number(limit) || 10)),
+  });
+  if (error) {
+    if (isMissingRpc(error)) return [];
+    throw siteLoadError(error);
+  }
+  return mapRushModeEvents(data);
+}
+
+/** Staff: turn rush mode on or off (older switch; off returns to Auto). */
 export async function setSiteSpikeMode(on) {
   const { data, error } = await supabase.rpc('set_site_spike_mode', {
     p_on: Boolean(on),
@@ -195,6 +276,9 @@ export const trafficService = {
   getTrafficActiveNow,
   getSiteLoadSettings,
   setSiteSpikeMode,
+  setSiteRushControl,
+  setRushAutoSettings,
+  listRushModeEvents,
   getTrafficReport,
 };
 
