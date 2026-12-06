@@ -13,9 +13,17 @@ mode exists. The recommendation is:
    (first-party script, cookieless, no CSP change, about $27/month at 10k visitors a day).
 2. **A tiny "Active now" counter in Redis** (Upstash, through the Vercel Marketplace), fed by a
    `navigator.sendBeacon` ping to a Vercel function every 60 s. No Postgres writes per visitor.
-3. **Supabase keeps only history** (the existing daily rollup tables, frozen) and the rush-mode flag
+3. **A public "online now" number on Home**, computed from that counter and served from Vercel's
+   CDN cache (refreshed at most once a minute), so visitors only *read* a cached number. Shown only
+   above a small floor so a quiet hour never looks empty (section 4a).
+4. **Supabase keeps only history** (the existing daily rollup tables, frozen) and the rush-mode flag
    moves next to the counter. Rush mode stays as a safety valve, but it no longer protects the main
    database from analytics, because analytics no longer touches it.
+
+Matt's requirements (note on #470, Dec 5, 8:26 PM): the Home "online now" counter is the main reason
+for the traffic system, as social proof; keep it only if it's cheap and never loads our database,
+otherwise remove it and show other signs of life; analytics only on a separate system, and on hold
+if it would cause problems. Section 4a answers the first, section 4 the second.
 
 Prices below were checked on the vendors' pages on Sat Dec 5, 2026 where marked "(checked)"; the
 rest are from memory or third-party listings and say "verify" — check them before paying.
@@ -130,6 +138,42 @@ we need and is not cookieless by default. Cloudflare is free but has no realtime
 proxied through it. Self-hosted Umami just moves the database problem onto a server we'd have to
 size for spikes.
 
+**Will analytics cause problems for the site?** Not that we can find: the Vercel script is small,
+loads after the page, runs on our own origin (no CSP change), never blocks rendering, and writes
+nothing to Supabase. If it misbehaves, removing `<Analytics />` is a one-line revert, and the Vercel
+toggle stops collection without a deploy. So it doesn't need to go on hold; if Matt prefers, step 1
+can wait until after launch, since nothing else in this plan depends on it.
+
+### 4a. The Home "online now" counter
+
+**Today there is no such counter on Home.** The Home "community pulse" shows members, ideas
+submitted, supporters and tasks completed from the cached `get_public_community_stats` (one-row
+cache, refreshed by pg_cron every minute), plus the recent activity feed. "Active now" exists only
+on the staff Traffic tab. So this is a new public feature, and it can be built so visitors never
+write to our database:
+
+1. **Counting** is the Redis presence counter from section 3b: one `sendBeacon` a minute per
+   visible tab, to `/api/presence`, into Redis. Nothing reaches Postgres.
+2. **Publishing:** a public `GET /api/online-now` function reads the count from Redis and replies
+   `{ online, at }` with `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`. Vercel's
+   CDN serves every visitor the cached copy, so a rush of thousands costs about one function call
+   and one Redis read a minute per region. If Redis is down, the stale copy keeps being served and
+   the Home card simply hides the number.
+3. **Showing it:** Home fetches it once on load (and maybe every 2 minutes while visible, skipped in
+   rush mode via `isSpikeMode()`, per CLAUDE.md). Show "N people here now" only when N is at least
+   a floor (say 5); below that show nothing, so a quiet night never advertises an empty site.
+4. **Cost:** included in the ~$7/month Redis estimate, plus a few thousand cached function calls a
+   day. Rush cost is flat because reads are cached.
+
+If Matt picks **Umami Cloud** instead, the same `/api/online-now` function can read Umami's realtime
+API once a minute (cached the same way), with no presence code of our own.
+
+**If neither is wanted**, remove the idea of a live counter and lean on what is already cached and
+cheap (all from the one-row Home stats cache, refreshed once a minute, so no per-visitor load):
+members (already shown), **tasks completed this week** and **new members this week** (two more
+columns in the existing cache), and the recent activity feed already on Home ("Sam claimed a task
+2 min ago" reads as alive even when few people are online at once).
+
 ### Is rush mode still needed afterwards?
 
 Only as a **safety valve**, not something to flip for every rush. Once the heartbeat is gone the
@@ -190,6 +234,10 @@ rule: staging first, then production, outside a rush.
 - **Lifetime / long ranges before the switch:** read once from the frozen Supabase daily tables
   (staff only, rare), shown as "before <date>".
 
+**Step 4b. Home "online now" (section 4a).**
+- `api/online-now.js` (CDN-cached public read) and a small Home card behind the floor, with tests
+  for the floor/hide logic and the cache headers.
+
 **Step 5. Remove the per-visitor work from Supabase** (one idempotent SQL file, e.g.
 `supabase_traffic_retire.sql`, staging first):
 - Run a final `rollup_traffic_pageviews(0)` so every raw pageview lands in the daily tables.
@@ -221,7 +269,9 @@ step 5 is a short SQL task plus docs.
    dashboard behind a link at first, with only Active now and Rush mode on the Moderator page?
 3. Vercel analytics (+ a small Redis counter we own) or Umami Cloud (one third-party product with
    its own realtime view, one CSP change)? This proposal recommends the first.
-4. OK to add Upstash Redis through the Vercel Marketplace (a new paid-by-use service, ~$7/month)?
+4. Home "online now": what floor below which the number is hidden (5? 10?), and should it refresh
+   while the page is open or only on load?
+5. OK to add Upstash Redis through the Vercel Marketplace (a new paid-by-use service, ~$7/month)?
 
 ## Sources
 
