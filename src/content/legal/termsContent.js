@@ -97,7 +97,7 @@ export const termsSections = [
   {
     heading: '8. Intellectual Property of the Platform',
     body: [
-      'The Together Forge name, branding, website design, code, and original Platform content are owned by Together Forge LLC or its licensors. “Together Forge” is a trademark of Together Forge LLC. Do not use the registration symbol until registration issues. You may not copy, modify, or distribute these materials except as expressly allowed.',
+      'The Together Forge name, branding, website design, code, and original Platform content are owned by Together Forge LLC or its licensors. “Together Forge” is a trademark of Together Forge LLC. You may not copy, modify, or distribute these materials except as expressly allowed.',
     ],
   },
   {
