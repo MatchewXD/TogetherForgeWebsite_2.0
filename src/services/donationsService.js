@@ -89,6 +89,29 @@ export async function getPublicSupportSummary() {
 }
 
 /**
+ * Unique people who have backed the studio (Transparency page). The summary
+ * RPC counts payments; this counts supporters. Returns null when the RPC is
+ * not deployed yet or fails, so callers can fall back to the payment count.
+ * @returns {Promise<number|null>}
+ */
+export async function getPublicStudioSupporterCount() {
+  try {
+    const { data, error } = await supabase.rpc(
+      'get_public_studio_supporter_count'
+    );
+    if (error) {
+      console.warn('[donations] supporter count RPC failed', error.message);
+      return null;
+    }
+    const n = Number(data);
+    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+  } catch (e) {
+    console.warn('[donations] getPublicStudioSupporterCount', e);
+    return null;
+  }
+}
+
+/**
  * Recent donations for social proof, scoped to studio or runway.
  * Named supporters may show amount in UI; anonymous show a name only.
  * @param {number} [limit=12]
@@ -171,7 +194,9 @@ function mapRecentRow(row) {
     : 'Anonymous Supporter';
 
   return {
-    amountCents, // kept for filtering / keys only; UI must not display
+    // Donations page list shows no amounts; Transparency shows them for
+    // named (opted-in) supporters only.
+    amountCents,
     createdAt: row.created_at || row.createdAt || null,
     isRecurring: Boolean(row.is_recurring ?? row.interval === 'month'),
     isAnonymous: !isNamed,
@@ -521,6 +546,7 @@ export function formatUsdFromCents(cents) {
 
 export default {
   getPublicSupportSummary,
+  getPublicStudioSupporterCount,
   getPublicRecentDonations,
   getPublicFundContributors,
   hydrateContributorProfiles,
