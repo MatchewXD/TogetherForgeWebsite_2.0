@@ -10,7 +10,7 @@ import Button from '../ui/Buttons';
 
 const SHARE_TITLE = 'Together Forge';
 const SHARE_TEXT =
-  'Together Forge is a community-built indie game studio. Come help make games with us.';
+  'Together Forge is a community-supported indie game studio. Come help make games with us.';
 
 /** Home page of the site the visitor is on (works on staging and preview too). */
 function siteHomeUrl() {

@@ -95,9 +95,25 @@ describe('GetInvolved spread the word', () => {
       fireEvent.click(screen.getByRole('button', { name: /share together forge/i }));
       await waitFor(() => expect(share).toHaveBeenCalled());
       expect(share.mock.calls[0][0].url).toBe(`${window.location.origin}/`);
+      expect(share.mock.calls[0][0].text).toBe(
+        'Together Forge is a community-supported indie game studio. Come help make games with us.'
+      );
     } finally {
       delete navigator.share;
     }
+  });
+
+  it('sits right before Support the Studio, after the other paths', () => {
+    const { container } = renderPage();
+    const ids = Array.from(container.querySelectorAll('section[id]')).map(
+      (el) => el.id
+    );
+    const spread = ids.indexOf('spread-the-word');
+    expect(spread).toBeGreaterThan(-1);
+    expect(ids[spread + 1]).toBe('support-studio');
+    expect(ids.indexOf('game-development')).toBeLessThan(spread);
+    expect(ids.indexOf('ideas-feedback')).toBeLessThan(spread);
+    expect(ids.indexOf('platform-skills')).toBeLessThan(spread);
   });
 
   it('has a quiet link to website suggestions', () => {

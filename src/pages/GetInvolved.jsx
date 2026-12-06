@@ -502,44 +502,6 @@ const GetInvolved = () => {
           </p>
         </section>
 
-        {/* Spread the word: the easiest help, about 30 seconds */}
-        <PathSection
-          id="spread-the-word"
-          headingId="spread-heading"
-          title="Spread the word"
-          layout="text-start"
-          after={
-            <div className="max-w-2xl mt-6 space-y-4">
-              <ShareSiteButtons />
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  variant="secondary"
-                  className="gap-2"
-                  href={YOUTUBE_URL}
-                  target="_blank"
-                >
-                  <Youtube className="w-4 h-4" aria-hidden />
-                  Subscribe on YouTube
-                  <ExternalLink className="w-3.5 h-3.5 opacity-80" aria-hidden />
-                </Button>
-                <XLink variant="button" labelKey="follow" />
-                <DiscordLink variant="button" labelKey="join" />
-              </div>
-            </div>
-          }
-        >
-          <p>
-            One of the best ways to help is to share Together Forge and
-            subscribe. The bigger the community gets, the more Together Forge
-            can build.
-          </p>
-          <p>
-            Share a video with a friend or a community you are part of,
-            subscribe on YouTube, follow on X, or join the Discord. It takes
-            about 30 seconds.
-          </p>
-        </PathSection>
-
         {/* 1 — text start (spot-end when art exists) */}
         <PathSection
           id="game-development"
@@ -764,6 +726,44 @@ const GetInvolved = () => {
             translations, tooling, testing, design, marketing assets, outreach,
             and more. Share what you can offer in a short private form. This is
             volunteer help, not a paid job listing.
+          </p>
+        </PathSection>
+
+        {/* Spread the word: easy help, about 30 seconds (just before Support the Studio) */}
+        <PathSection
+          id="spread-the-word"
+          headingId="spread-heading"
+          title="Spread the word"
+          layout="text-start"
+          after={
+            <div className="max-w-2xl mt-6 space-y-4">
+              <ShareSiteButtons />
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  variant="secondary"
+                  className="gap-2"
+                  href={YOUTUBE_URL}
+                  target="_blank"
+                >
+                  <Youtube className="w-4 h-4" aria-hidden />
+                  Subscribe on YouTube
+                  <ExternalLink className="w-3.5 h-3.5 opacity-80" aria-hidden />
+                </Button>
+                <XLink variant="button" labelKey="follow" />
+                <DiscordLink variant="button" labelKey="join" />
+              </div>
+            </div>
+          }
+        >
+          <p>
+            One of the best ways to help is to share Together Forge and
+            subscribe. The bigger the community gets, the more Together Forge
+            can build.
+          </p>
+          <p>
+            Share a video with a friend or a community you are part of,
+            subscribe on YouTube, follow on X, or join the Discord. It takes
+            about 30 seconds.
           </p>
         </PathSection>
 
