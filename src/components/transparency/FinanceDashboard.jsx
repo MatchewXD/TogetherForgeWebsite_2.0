@@ -1,22 +1,23 @@
 /**
- * Cyber dashboard for Studio Support finances (Transparency Hub).
+ * Studio Support finances on the Transparency Hub.
  *
  * Two clear layers:
- *  1. Current snapshot - available now vs reserved
- *  2. History & use - lifetime inflows, spend, categories, trend
+ *  1. Community support - the people backing the studio (totals, supporters,
+ *     monthly supporters, most recent supporters)
+ *  2. History & use - lifetime inflows, published spend, categories, trend
  */
 
 import { Component } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Wallet,
-  Percent,
-  Shield,
-  Landmark,
+  Users,
+  Repeat,
+  Heart,
   TrendingUp,
-  Info,
   ArrowDownCircle,
   ArrowUpCircle,
+  ArrowRight,
+  Sparkles,
 } from 'lucide-react';
 
 import Card from '../ui/Card';
@@ -25,16 +26,192 @@ import HudProgressBar from '../ui/dashboard/HudProgressBar';
 import SparkLine from '../ui/dashboard/SparkLine';
 import LoadingScreen from '../ui/LoadingScreen';
 import { STUDIO_EXPENSE_CATEGORIES } from '../../constants/studioExpenses';
+import { areDonationsEnabled } from '../../constants/donationsEnabled';
 import { sumStudioExpenses } from '../../services/studioExpensesService';
+import {
+  formatTimeAgo,
+  formatUsdFromCents,
+} from '../../services/donationsService';
 
-/** Share of net set aside for tax / legal obligations (policy target). */
-const TAX_RESERVE_PCT = 0.25;
+/** How many recent supporters the summary shows (full list on /donate). */
+export const RECENT_SUPPORTERS_SHOWN = 6;
 
-function estimateProcessingFeesCents(grossCents, paymentCount) {
-  const gross = Math.max(0, Number(grossCents) || 0);
-  const n = Math.max(0, Number(paymentCount) || 0);
-  if (gross <= 0) return 0;
-  return Math.round(gross * 0.029 + n * 30);
+export const TAX_RESERVE_SENTENCE =
+  'A share of net support is set aside for taxes and legal obligations.';
+
+function RecentSupporterRow({ item }) {
+  const named = !item.isAnonymous && Boolean(item.username);
+  const name = named ? item.label || item.username : 'Anonymous supporter';
+  return (
+    <li className="flex items-center justify-between gap-3 py-2.5">
+      <div className="flex items-center gap-2 min-w-0">
+        {item.isRecurring ? (
+          <Repeat className="w-3.5 h-3.5 text-neon-purple shrink-0" aria-hidden />
+        ) : (
+          <Heart className="w-3.5 h-3.5 text-neon-cyan shrink-0" aria-hidden />
+        )}
+        <span
+          className={`text-sm truncate ${named ? 'font-semibold text-white' : 'text-text-secondary'}`}
+          title={name}
+        >
+          {name}
+        </span>
+        {item.isRecurring ? (
+          <span className="shrink-0 text-[9px] font-mono tracking-widest uppercase text-neon-purple">
+            Monthly
+          </span>
+        ) : null}
+      </div>
+      <div className="flex items-baseline gap-3 shrink-0">
+        {named && Number(item.amountCents) > 0 ? (
+          <span className="text-sm font-semibold tabular-nums text-neon-cyan">
+            {formatUsdFromCents(item.amountCents)}
+          </span>
+        ) : null}
+        <span className="text-[11px] font-mono text-text-muted">
+          {formatTimeAgo(item.createdAt)}
+        </span>
+      </div>
+    </li>
+  );
+}
+
+function CommunitySupport({
+  grossCents,
+  paymentCount,
+  supporterCount,
+  monthlyCount,
+  mrrCents,
+  items,
+  donationsEnabled,
+}) {
+  const hasSupport = grossCents > 0 || items.length > 0;
+  const recent = items.slice(0, RECENT_SUPPORTERS_SHOWN);
+  const hasPeopleCount = Number.isFinite(supporterCount);
+  const peopleValue = hasPeopleCount ? supporterCount : paymentCount;
+
+  return (
+    <section aria-labelledby="community-support-heading" className="space-y-4">
+      <div>
+        <div className="text-[10px] font-sans font-semibold tracking-[0.18em] uppercase text-neon-cyan mb-1">
+          Community support
+        </div>
+        <h3
+          id="community-support-heading"
+          className="text-xl sm:text-2xl font-bold text-white"
+        >
+          The people backing the studio
+        </h3>
+      </div>
+
+      {!hasSupport ? (
+        <Card variant="subtle" className="!p-6 text-center">
+          <Sparkles className="w-7 h-7 text-neon-cyan/50 mx-auto mb-3" />
+          <p className="text-white font-medium mb-1">
+            {donationsEnabled
+              ? 'No studio support yet'
+              : 'Studio support has not opened yet'}
+          </p>
+          <p className="text-sm text-text-secondary max-w-md mx-auto">
+            {donationsEnabled
+              ? 'The first supporters will show here, along with how much has been raised.'
+              : 'When it opens, the total raised and the people backing the studio will show here.'}
+          </p>
+        </Card>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Card variant="subtle" className="!p-4">
+              <div className="flex items-center gap-2 text-text-muted mb-1.5">
+                <ArrowDownCircle className="w-3.5 h-3.5 text-neon-cyan" />
+                <span className="text-[10px] font-sans font-semibold tracking-widest uppercase">
+                  Total raised
+                </span>
+              </div>
+              <div className="text-2xl font-bold text-white tabular-nums">
+                {formatMoney(grossCents / 100)}
+              </div>
+              <p className="text-[11px] text-text-muted mt-1">
+                All-time studio support
+              </p>
+            </Card>
+            <Card variant="subtle" className="!p-4">
+              <div className="flex items-center gap-2 text-text-muted mb-1.5">
+                <Users className="w-3.5 h-3.5 text-neon-cyan" />
+                <span className="text-[10px] font-sans font-semibold tracking-widest uppercase">
+                  {hasPeopleCount ? 'Supporters' : 'Contributions'}
+                </span>
+              </div>
+              <div className="text-2xl font-bold text-white tabular-nums">
+                {peopleValue}
+              </div>
+              <p className="text-[11px] text-text-muted mt-1">
+                {hasPeopleCount
+                  ? 'People who have backed the studio'
+                  : 'Support payments received'}
+              </p>
+            </Card>
+            <Card variant="subtle" className="!p-4">
+              <div className="flex items-center gap-2 text-text-muted mb-1.5">
+                <Repeat className="w-3.5 h-3.5 text-neon-purple" />
+                <span className="text-[10px] font-sans font-semibold tracking-widest uppercase">
+                  Monthly supporters
+                </span>
+              </div>
+              <div className="text-2xl font-bold text-white tabular-nums">
+                {monthlyCount}
+              </div>
+              <p className="text-[11px] text-text-muted mt-1">
+                {mrrCents > 0
+                  ? `${formatMoney(mrrCents / 100)}/mo recurring`
+                  : 'Recurring monthly support'}
+              </p>
+            </Card>
+          </div>
+
+          <Card className="!p-5 sm:!p-6">
+            <h4 className="text-base font-semibold text-white mb-1">
+              Most recent supporters
+            </h4>
+            <p className="text-xs text-text-muted mb-3">
+              Named supporters opted in to public credit. Everyone else shows
+              as Anonymous supporter.
+            </p>
+            {recent.length ? (
+              <ul className="divide-y divide-cyber-border border-y border-cyber-border">
+                {recent.map((item, i) => (
+                  <RecentSupporterRow
+                    key={`${item.createdAt || 't'}-${item.username || 'anon'}-${i}`}
+                    item={item}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-text-muted">
+                Recent supporters will appear here as payments settle.
+              </p>
+            )}
+            <Link
+              to="/donate"
+              className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-neon-cyan hover:text-white"
+            >
+              See everyone on the Support page
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </Card>
+
+          {!donationsEnabled ? (
+            <p className="text-xs text-text-muted">
+              New studio support is paused right now. Past support stays
+              listed here.
+            </p>
+          ) : null}
+        </>
+      )}
+
+      <p className="text-sm text-text-secondary">{TAX_RESERVE_SENTENCE}</p>
+    </section>
+  );
 }
 
 function formatMoney(n, opts = {}) {
@@ -109,6 +286,8 @@ function FinanceDashboardView({
   recentItems,
   expenses = [],
   loading = false,
+  supporterCount = null,
+  donationsEnabled = areDonationsEnabled(),
 }) {
   const data =
     summary && typeof summary === 'object' && !Array.isArray(summary)
@@ -119,23 +298,13 @@ function FinanceDashboardView({
   const grossCents = Number(data.studioTotalCents) || 0;
   const paymentCount = Number(data.studioPaymentCount) || 0;
   const mrrCents = Number(data.studioMrrCents) || 0;
+  const monthlyCount = Number(data.studioSubscriberCount) || 0;
   const source = typeof data.source === 'string' ? data.source : 'empty';
 
-  const feesCents = estimateProcessingFeesCents(grossCents, paymentCount);
-  const netReceivedCents = Math.max(0, grossCents - feesCents);
-  const reservedCents = Math.round(netReceivedCents * TAX_RESERVE_PCT);
   const expenseRows = Array.isArray(expenses) ? expenses : [];
   const { totalCents: spentCents, byCategory } = sumStudioExpenses(expenseRows);
-  // Snapshot is Stripe net minus tax reserve only. Published spend is a
-  // separate report and is not subtracted from money-in.
-  const availableToSpendCents = Math.max(0, netReceivedCents - reservedCents);
 
   const gross = grossCents / 100;
-  const fees = feesCents / 100;
-  const netReceived = netReceivedCents / 100;
-  const reserved = reservedCents / 100;
-  const availableToSpend = availableToSpendCents / 100;
-  const reserveTargetPct = Math.round(TAX_RESERVE_PCT * 100);
   const inflowTrend = buildMonthlyInflow(items);
   const hasSpendHistory = spentCents > 0;
 
@@ -149,113 +318,15 @@ function FinanceDashboardView({
 
   return (
     <div className="tf-finance-dash space-y-8">
-      <Card variant="subtle" className="!p-4 border-cyber-border/80 bg-cyber-surface/40">
-        <div className="flex gap-3 items-start">
-          <Info className="w-4 h-4 text-text-muted shrink-0 mt-0.5" />
-          <p className="text-sm text-text-secondary leading-relaxed">
-            Contributions to Together Forge are{' '}
-            <span className="text-white font-medium">not tax-deductible</span>.
-            Together Forge is a community-supported for-profit studio. Support
-            funds projects and operations. A portion of net funds is reserved for
-            taxes and legal obligations so those costs stay visible and covered.
-          </p>
-        </div>
-      </Card>
-
-      {/* Current balances */}
-      <section aria-label="Current funds" className="space-y-4">
-        <Card variant="panel" className="!p-5 sm:!p-6 border-neon-cyan/35">
-          <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 mb-2">
-                <Landmark className="w-4 h-4 text-neon-cyan" />
-                <span className="text-xs font-sans font-semibold tracking-[0.18em] uppercase text-neon-cyan">
-                  Available to spend
-                </span>
-              </div>
-              <div className="text-4xl sm:text-5xl md:text-6xl font-bold text-neon-cyan tabular-nums tracking-tight leading-none">
-                {formatMoney(availableToSpend)}
-              </div>
-              <p className="text-sm text-text-secondary mt-3 max-w-lg">
-                Net received after fees, minus the tax and obligations reserve.
-                This is the amount ready for projects and expenses. Published
-                spending below is a separate report and is not subtracted here.
-              </p>
-            </div>
-            {mrrCents > 0 && (
-              <p className="text-xs text-text-muted lg:text-right shrink-0">
-                Monthly recurring{' '}
-                <span className="text-neon-cyan font-semibold tabular-nums">
-                  {formatMoney(mrrCents / 100)}
-                </span>
-                /mo
-              </p>
-            )}
-          </div>
-        </Card>
-
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <Card variant="subtle" className="!p-4">
-            <div className="flex items-center gap-2 text-text-muted mb-1.5">
-              <Wallet className="w-3.5 h-3.5 text-text-muted" />
-              <span className="text-[10px] font-sans font-semibold tracking-widest uppercase">
-                Gross received
-              </span>
-            </div>
-            <div className="text-lg sm:text-xl font-semibold text-white tabular-nums">
-              {formatMoney(gross)}
-            </div>
-            <p className="text-[11px] text-text-muted mt-1">
-              {paymentCount} payment{paymentCount === 1 ? '' : 's'} all time
-            </p>
-          </Card>
-
-          <Card variant="subtle" className="!p-4">
-            <div className="flex items-center gap-2 text-text-muted mb-1.5">
-              <Percent className="w-3.5 h-3.5 text-text-muted" />
-              <span className="text-[10px] font-sans font-semibold tracking-widest uppercase">
-                Processing fees
-              </span>
-            </div>
-            <div className="text-lg sm:text-xl font-semibold text-text-secondary tabular-nums">
-              {formatMoney(fees, { cents: fees > 0 && fees < 10 })}
-            </div>
-            <p className="text-[11px] text-text-muted mt-1">
-              Estimated payment processing
-            </p>
-          </Card>
-
-          <Card variant="subtle" className="!p-4">
-            <div className="flex items-center gap-2 text-text-muted mb-1.5">
-              <Landmark className="w-3.5 h-3.5 text-text-muted" />
-              <span className="text-[10px] font-sans font-semibold tracking-widest uppercase">
-                Net received
-              </span>
-            </div>
-            <div className="text-lg sm:text-xl font-semibold text-white tabular-nums">
-              {formatMoney(netReceived)}
-            </div>
-            <p className="text-[11px] text-text-muted mt-1">
-              After processing fees
-            </p>
-          </Card>
-
-          <Card variant="subtle" className="!p-4">
-            <div className="flex items-center gap-2 text-text-muted mb-1.5">
-              <Shield className="w-3.5 h-3.5 text-text-muted" />
-              <span className="text-[10px] font-sans font-semibold tracking-widest uppercase">
-                Reserved
-              </span>
-            </div>
-            <div className="text-lg sm:text-xl font-semibold text-white tabular-nums">
-              {formatMoney(reserved)}
-            </div>
-            <p className="text-[11px] text-text-muted mt-1">
-              Taxes and obligations ({reserveTargetPct}% of net)
-            </p>
-          </Card>
-        </div>
-      </section>
+      <CommunitySupport
+        grossCents={grossCents}
+        paymentCount={paymentCount}
+        supporterCount={supporterCount}
+        monthlyCount={monthlyCount}
+        mrrCents={mrrCents}
+        items={items}
+        donationsEnabled={donationsEnabled}
+      />
 
       {/* History & use */}
       <section aria-labelledby="finance-history-heading" className="space-y-4">
@@ -428,7 +499,7 @@ function FinanceDashboardView({
       <div className="text-xs text-text-muted">
         <p className="leading-relaxed">
           {source === 'supabase'
-            ? 'Studio totals reflect completed support payments. Processing fees are estimated from standard card rates.'
+            ? 'Studio totals reflect completed support payments.'
             : source === 'local'
               ? 'Totals reflect recent activity recorded on this device. Public totals update as payments settle.'
               : 'No studio support has been recorded yet. Numbers stay at zero until the first contribution.'}{' '}

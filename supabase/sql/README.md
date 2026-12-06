@@ -114,6 +114,7 @@ Run **top to bottom**. Skip the “skip / optional” section unless you need th
 40. `supabase_donations_public_feed.sql` — MRR + recent public feed RPCs  
 40b. `supabase_kofi_runway.sql` — Ko-fi personal runway payments + coverage settings  
 40c. `supabase_kofi_runway_stack.sql` — runway totals from Ko-fi ledger only; optional PayPal net  
+40d. `supabase_public_supporter_count.sql` — unique studio supporter count for Transparency  
 41. `supabase_billing_account.sql` — My Plan / Billing RPCs + own-row RLS  
 42. `supabase_subscription_renewal_credit.sql` — subscription credit identity columns  
 43. `supabase_donation_project_attribution.sql` — attach studio donations to active project  
@@ -232,6 +233,7 @@ supabase db query --linked -f supabase/sql/supabase_page_content.sql
 supabase db query --linked -f supabase/sql/supabase_donations_stripe.sql
 supabase db query --linked -f supabase/sql/supabase_stripe_subscriptions.sql
 supabase db query --linked -f supabase/sql/supabase_donations_public_feed.sql
+supabase db query --linked -f supabase/sql/supabase_public_supporter_count.sql
 supabase db query --linked -f supabase/sql/supabase_billing_account.sql
 supabase db query --linked -f supabase/sql/supabase_subscription_renewal_credit.sql
 supabase db query --linked -f supabase/sql/supabase_donation_project_attribution.sql
@@ -365,6 +367,7 @@ supabase db query --linked -f supabase/sql/supabase_task_limit_bypass.sql
 | `supabase_founders_thoughts.sql` | Founders Thoughts + likes |
 | `supabase_donations_stripe.sql` | Stripe donation columns + summary |
 | `supabase_donations_public_feed.sql` | MRR + recent feed RPCs |
+| `supabase_public_supporter_count.sql` | Unique studio supporter count (Transparency) |
 | `supabase_kofi_runway.sql` | Ko-fi personal runway payments + months-of-coverage setting |
 | `supabase_stripe_subscriptions.sql` | Webhook log + subscriptions |
 | `supabase_mechanic_demos.sql` | Optional future Mechanic Lab tables |

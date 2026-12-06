@@ -10,7 +10,6 @@ import {
   Heart,
   Hammer,
   Sparkles,
-  RefreshCw,
 } from 'lucide-react';
 
 import Card from '../components/ui/Card';
@@ -21,6 +20,7 @@ import FinanceDashboard from '../components/transparency/FinanceDashboard';
 import {
   getPublicSupportSummary,
   getPublicRecentDonations,
+  getPublicStudioSupporterCount,
 } from '../services/donationsService';
 import { listPublicDecisionLogs } from '../services/decisionLogsService';
 import { listPublicStudioExpenses } from '../services/studioExpensesService';
@@ -30,41 +30,10 @@ import useStaffRole from '../hooks/useStaffRole';
 
 const TRANSPARENCY_BANNER_SRC = '/images/Transparency_Page.webp';
 
-/** Period reinvestment reports. Expand as published. */
-const REINVESTMENT_REPORTS = [
-  {
-    id: 'r1',
-    period: 'July 2026',
-    status: 'Open',
-    headline: 'First public reinvestment period',
-    summary:
-      'As studio support grows, this report will show what was put into projects, tools, and community systems versus held in reserve.',
-    items: [
-      { label: 'Reinvested into development', value: '$0' },
-      { label: 'Operations and hosting', value: '$0' },
-      { label: 'Reserve', value: '$0' },
-    ],
-  },
-  {
-    id: 'r2',
-    period: 'Prior periods',
-    status: 'Coming soon',
-    headline: 'Historical reports',
-    summary:
-      'Earlier months will appear here so anyone can review the pattern over time. Prior totals stay public once published.',
-    items: [
-      { label: 'Reports published', value: '0' },
-      { label: 'Open questions', value: '0' },
-    ],
-  },
-];
-
-
-
 const GOVERNANCE_ROWS = [
   {
     title: 'Entity status',
-    body: 'Together Forge is a community-supported independent for-profit studio. Support is business revenue, not a charitable donation. Contributions are not tax-deductible.',
+    body: 'Together Forge LLC, based in Washington State, USA. A community-supported, independent for-profit studio. Support is business revenue, not a charitable donation, and is not tax-deductible.',
   },
   {
     title: 'Founder compensation',
@@ -83,7 +52,15 @@ const GOVERNANCE_ROWS = [
   },
   {
     title: 'Public reporting',
-    body: 'Financial summaries, reinvestment reports, decision logs, and phase focus live on this page. Individual donors stay private unless they opt into public credit.',
+    intro: 'Published on this page:',
+    list: [
+      'Live community support: total raised, supporters, and the most recent supporters.',
+      'Quarterly studio finances, with a short note on what the money was used for (coming once there is income to report).',
+      'Every expense over a set threshold.',
+      'Any payment to leadership or anyone connected to them.',
+      'Leadership pay.',
+    ],
+    outro: 'Individual donors stay private unless they opt into public credit.',
   },
   {
     title: 'Community voice',
@@ -111,6 +88,7 @@ const TransparencyHub = () => {
     lastPaymentAt: null,
   });
   const [recentSupport, setRecentSupport] = useState([]);
+  const [supporterCount, setSupporterCount] = useState(null);
   const [studioExpenses, setStudioExpenses] = useState([]);
   const [financeLoading, setFinanceLoading] = useState(true);
   const [decisionLogs, setDecisionLogs] = useState([]);
@@ -139,10 +117,11 @@ const TransparencyHub = () => {
     (async () => {
       setFinanceLoading(true);
       try {
-        const [summary, recent, expenseList] = await Promise.all([
+        const [summary, recent, expenseList, peopleCount] = await Promise.all([
           getPublicSupportSummary(),
-          getPublicRecentDonations(24),
+          getPublicRecentDonations(20),
           listPublicStudioExpenses(),
+          getPublicStudioSupporterCount(),
         ]);
         if (!mounted) return;
         setSupportSummary(
@@ -155,6 +134,11 @@ const TransparencyHub = () => {
               }
         );
         setRecentSupport(Array.isArray(recent?.items) ? recent.items : []);
+        setSupporterCount(
+          summary?.source === 'supabase' && Number.isFinite(peopleCount)
+            ? peopleCount
+            : null
+        );
         setStudioExpenses(
           Array.isArray(expenseList?.items) ? expenseList.items : []
         );
@@ -208,9 +192,9 @@ const TransparencyHub = () => {
               Trust you can verify
             </h1>
             <p className="text-lg sm:text-xl text-white/85 leading-relaxed">
-              Legal structure, public finances, roadmaps, credits, decisions, and
-              founder notes. Incomplete ledgers beat marketing copy that hides the
-              truth.
+              Who runs the studio, where support comes from, where the money
+              goes, and why we make the choices we do, published where anyone
+              can check it.
             </p>
           </div>
         </div>
@@ -236,9 +220,21 @@ const TransparencyHub = () => {
               >
                 <dt className="text-sm font-semibold text-white">{row.title}</dt>
                 <dd className="text-sm text-text-secondary leading-relaxed space-y-3">
-                  {row.paragraphs
-                    ? row.paragraphs.map((p) => <p key={p}>{p}</p>)
-                    : row.body}
+                  {row.paragraphs ? (
+                    row.paragraphs.map((p) => <p key={p}>{p}</p>)
+                  ) : row.list ? (
+                    <>
+                      <p>{row.intro}</p>
+                      <ul className="list-disc pl-5 space-y-1">
+                        {row.list.map((li) => (
+                          <li key={li}>{li}</li>
+                        ))}
+                      </ul>
+                      <p>{row.outro}</p>
+                    </>
+                  ) : (
+                    row.body
+                  )}
                 </dd>
               </div>
             ))}
@@ -291,9 +287,8 @@ const TransparencyHub = () => {
               Financial dashboard
             </div>
             <p className="text-text-secondary mt-2 text-sm sm:text-base">
-              What is available right now, what is reserved for taxes and
-              obligations, and how support has been received and used over
-              time. Personal runway stays separate on{' '}
+              Who is backing the studio, how much has come in, and where
+              published spending has gone. Personal runway stays separate on{' '}
               <Link to="/support-runway" className="text-neon-cyan hover:underline">
                 Runway Support
               </Link>
@@ -314,49 +309,9 @@ const TransparencyHub = () => {
             summary={supportSummary}
             recentItems={recentSupport}
             expenses={studioExpenses}
+            supporterCount={supporterCount}
             loading={financeLoading}
           />
-
-          <div className="mt-8 space-y-4">
-            <div className="flex items-center gap-2">
-              <RefreshCw className="w-4 h-4 text-neon-cyan" />
-              <h3 className="text-lg font-semibold text-white">
-                Reinvestment reports
-              </h3>
-              <Badge variant="default">Public</Badge>
-            </div>
-            <div className="grid md:grid-cols-2 gap-4">
-              {REINVESTMENT_REPORTS.map((report) => (
-                <Card key={report.id} className="bg-cyber-card/80">
-                  <div className="flex flex-wrap items-center gap-2 mb-2">
-                    <span className="text-xs font-sans tracking-widest text-text-muted uppercase">
-                      {report.period}
-                    </span>
-                    <Badge variant="default">{report.status}</Badge>
-                  </div>
-                  <h4 className="text-base font-semibold text-white mb-2">
-                    {report.headline}
-                  </h4>
-                  <p className="text-sm text-text-secondary leading-relaxed mb-4">
-                    {report.summary}
-                  </p>
-                  <ul className="divide-y divide-cyber-border">
-                    {report.items.map((item) => (
-                      <li
-                        key={item.label}
-                        className="flex justify-between gap-3 py-2 text-sm"
-                      >
-                        <span className="text-text-muted">{item.label}</span>
-                        <span className="font-sans font-semibold tabular-nums text-neon-cyan">
-                          {item.value}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
-              ))}
-            </div>
-          </div>
         </section>
 
         <section id="decisions" aria-labelledby="decisions-heading">
