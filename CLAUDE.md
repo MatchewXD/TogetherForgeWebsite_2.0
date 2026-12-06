@@ -224,6 +224,11 @@ schema snapshot and is out of date; trust `supabase/sql` instead.
   (`supabase_ideas_trending.sql`); never compute it per request from `votes`. The older
   `getIdeasListing()` (all ideas plus all comment ids, counted in JS) is still used by
   `contributorsService.js` and will grow with the tables.
+- **Contributions:** the profile Contributions list pages through `list_public_contributions`
+  (20 rows per "Show more", max 50) and the totals on profiles and All Contributors read the
+  stored `profile_contribution_counts`, kept current by triggers (`supabase_contribution_counts.sql`).
+  What counts lives in `src/constants/contributions.js` and `contribution_items()`; change both
+  together (`contributions.test.js` checks they match). Never count contributions per page view.
 - **Home stats:** `get_public_community_stats` reads a one-row cache refreshed every minute by
   pg_cron (`supabase_launch_spike.sql`); the client also keeps it 60 s per tab.
 - **Project ideas:** `getIdeasForProject` falls back to the newest `PROJECT_IDEAS_FALLBACK_LIMIT`

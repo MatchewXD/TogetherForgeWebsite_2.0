@@ -20,6 +20,12 @@ import Card from '../components/ui/Card';
 import UserAvatar from '../components/ui/UserAvatar';
 import UserNameWithBadge from '../components/badges/UserNameWithBadge';
 import { listAllContributorsGrouped } from '../services/contributorsService';
+import { getContributionCounts } from '../services/contributionsService';
+import {
+  CONTRIBUTIONS_ANCHOR,
+  contributionsPath,
+  formatContributionCount,
+} from '../constants/contributions';
 import { isDemoContributorsEnabled } from '../data/demoAllContributors';
 import { STAFF_CREDIT_PENDING_LABEL } from '../constants/staffCredit';
 
@@ -70,8 +76,10 @@ const SECTIONS = [
   },
 ];
 
-function PersonRow({ person }) {
+function PersonRow({ person, count = null }) {
   const pending = Boolean(person.pendingAccount);
+  const countHref =
+    !pending && count != null ? contributionsPath(person.username) : null;
   const name = pending
     ? person.roleLabel || person.displayName || STAFF_CREDIT_PENDING_LABEL
     : person.displayName || person.username || 'Contributor';
@@ -99,7 +107,16 @@ function PersonRow({ person }) {
               : person.pinnedBadgeKey || person.pinned_badge_key || null
           }
           linkClassName="font-semibold text-white truncate"
+          profileHash={CONTRIBUTIONS_ANCHOR}
         />
+        {countHref && (
+          <Link
+            to={countHref}
+            className="block text-xs font-mono text-neon-cyan hover:text-white"
+          >
+            {formatContributionCount(count)}
+          </Link>
+        )}
         {context && (
           <p className="text-xs text-text-muted truncate" title={context}>
             {context}
@@ -114,6 +131,7 @@ const AllContributors = () => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [counts, setCounts] = useState(() => new Map());
 
   useEffect(() => {
     let mounted = true;
@@ -134,6 +152,27 @@ const AllContributors = () => {
       mounted = false;
     };
   }, []);
+
+  // Stored totals load after the list so they never delay it.
+  useEffect(() => {
+    if (!data) return undefined;
+    let mounted = true;
+    const ids = new Set();
+    for (const s of SECTIONS) {
+      for (const p of data[s.id] || []) {
+        if (p.userId && !p.pendingAccount) ids.add(p.userId);
+      }
+    }
+    if (!ids.size) return undefined;
+    getContributionCounts([...ids])
+      .then((map) => {
+        if (mounted) setCounts(map);
+      })
+      .catch((err) => console.warn('[AllContributors] counts', err));
+    return () => {
+      mounted = false;
+    };
+  }, [data]);
 
   const visibleSections = useMemo(() => {
     if (!data) return [];
@@ -247,6 +286,11 @@ const AllContributors = () => {
                           person.displayName
                         }
                         person={person}
+                        count={
+                          person.userId
+                            ? (counts.get(person.userId) ?? null)
+                            : null
+                        }
                       />
                     ))}
                   </ul>

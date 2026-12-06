@@ -142,6 +142,7 @@ Run **top to bottom**. Skip the “skip / optional” section unless you need th
 50. `supabase_votes_likes_lockdown.sql` — **after the security audit fixes**: vote / like tables (`votes`, showcase likes, Founders Thoughts likes, comment likes, Open Question supports) readable only by their owner and staff; public totals from count columns and aggregate-only RPCs (deploy the site code first)  
 51. `supabase_ideas_trending.sql` — **after the votes lockdown**: `ideas.trending_score` (time-decayed likes, half-life 3 days, 30 day window) refreshed hourly by pg_cron for the Ideas page "Trending" sort  
 52. `supabase_launch_spike.sql` — **after `supabase_traffic.sql` and `supabase_scale_prep.sql`**: rush-mode switch, adaptive heartbeat, `traffic_pageviews` 90-day retention + daily rollup, cached Home stats (pg_cron)  
+53a. `supabase_contribution_counts.sql` — **after the security audit fixes** (needs the memorial ledger, staff credit, showcase and donations scripts): one public contributions list per profile (`list_public_contributions`) and stored totals (`profile_contribution_counts`, kept by triggers)  
 53. `supabase_rush_mode_auto.sql` — **after `supabase_launch_spike.sql`** (and, for the alerts, `supabase_watchdog.sql` + its Vault webhook): automatic rush mode (Auto / On / Off, thresholds), Discord alerts on each on/off, `rush_mode_events` log, pg_cron `tf-rush-mode-check`  
 
 ### After apply (optional cleanup)
@@ -265,6 +266,9 @@ supabase db query --linked -f supabase/sql/supabase_votes_likes_lockdown.sql
 # After the votes lockdown: Ideas Trending score + hourly refresh (Forge #245)
 supabase db query --linked -f supabase/sql/supabase_ideas_trending.sql
 
+# Contributions list + stored totals per profile (Forge #495)
+supabase db query --linked -f supabase/sql/supabase_contribution_counts.sql
+
 # Launch spike readiness: rush mode, heartbeat throttle, traffic retention, Home stats cache (Forge #457)
 supabase db query --linked -f supabase/sql/supabase_launch_spike.sql
 ```
@@ -325,6 +329,7 @@ supabase db query --linked -f supabase/sql/supabase_task_limit_bypass.sql
 | `supabase_launch_spike.sql` | Rush mode switch, adaptive heartbeat, pageview retention/rollup, cached Home stats |
 | `supabase_rush_mode_auto.sql` | Automatic rush mode, Discord alerts, rush log (Forge #467) |
 | `supabase_staff_credit.sql` | Staff Grant Credit (off-site help; pending email bind; audit) |
+| `supabase_contribution_counts.sql` | Profile Contributions list RPC + stored per-person totals (triggers) |
 | `supabase_conduct.sql` | Staff Conduct queue (reports, strikes, restrictions; private) |
 | `supabase_claim_limit.sql` | **Superseded** by anti-hoarding |
 | `supabase_claim_anti_hoarding.sql` | Claim limits, cooldown, join requests |
@@ -455,3 +460,11 @@ Run on **staging first**, then production.
 
 - Needs `is_staff()` (`supabase_role_management.sql`).
 - Run on **staging first**, then production, then deploy `submit-contact-message` (`--no-verify-jwt`) to the same project.
+
+## Contributions list and totals (run on every project)
+
+`supabase_contribution_counts.sql` (Forge #495) gives every profile one Contributions list and a stored total. `contribution_items(user)` (internal, service_role only) is the single definition: public memorial credits in `project_contributions` (completed tasks, ideas, approved Showcase posts, Official Media, staff and manual credits; archived, anonymous and donation mirror rows skipped) plus non-anonymous completed gifts from `donations` (no amounts). `list_public_contributions(user, kind, limit, offset)` (anon + members, max 50 rows) pages through it; `profile_contribution_counts` (public read, no client writes) holds the totals, refreshed by triggers on `project_contributions` and `donations`. New triggers also record idea and approved Showcase credits in the ledger, and the file backfills missing ones and fills every total once. Re-runnable.
+
+- Run it **after** `supabase_security_audit_fixes.sql`.
+- Run on **staging first**, then production. Verify with the queries at the end of the file.
+- Until it runs, profiles fall back to reading the memorial ledger and no totals are shown.
