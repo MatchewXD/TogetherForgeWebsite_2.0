@@ -9,14 +9,49 @@ const setSiteSpikeMode = vi.fn(async (on) => ({
   updatedAt: null,
 }));
 
+const autoSettings = (over = {}) => ({
+  spikeMode: false,
+  beatMs: 40000,
+  activeCount: 3,
+  updatedAt: null,
+  autoReady: true,
+  rushControl: 'auto',
+  autoActive: false,
+  belowSince: null,
+  alertsReady: true,
+  auto: { onVisitors: 500, offVisitors: 250, offMinutes: 30, jumpFactor: 3, jumpMinVisitors: 150 },
+  ...over,
+});
+
+const getSiteLoadSettings = vi.fn(async () => ({
+  spikeMode: false,
+  beatMs: 40000,
+  activeCount: 3,
+  updatedAt: null,
+}));
+const setSiteRushControl = vi.fn(async (mode) =>
+  autoSettings({ rushControl: mode, spikeMode: mode === 'on' })
+);
+const setRushAutoSettings = vi.fn(async (v) => autoSettings({ auto: v }));
+const listRushModeEvents = vi.fn(async () => [
+  {
+    id: 1,
+    startedAt: '2026-12-05T20:00:00Z',
+    endedAt: '2026-12-05T21:10:00Z',
+    startedByAuto: true,
+    endedByAuto: true,
+    startVisitors: 520,
+    peakVisitors: 2400,
+    endVisitors: 200,
+  },
+]);
+
 vi.mock('../services/trafficService', () => ({
-  getSiteLoadSettings: vi.fn(async () => ({
-    spikeMode: false,
-    beatMs: 40000,
-    activeCount: 3,
-    updatedAt: null,
-  })),
+  getSiteLoadSettings: (...args) => getSiteLoadSettings(...args),
   setSiteSpikeMode: (...args) => setSiteSpikeMode(...args),
+  setSiteRushControl: (...args) => setSiteRushControl(...args),
+  setRushAutoSettings: (...args) => setRushAutoSettings(...args),
+  listRushModeEvents: (...args) => listRushModeEvents(...args),
   getTrafficActiveNow: vi.fn(async () => ({
     activeNow: 3,
     signedIn: 1,
@@ -85,5 +120,46 @@ describe('TrafficPanel', () => {
     ).toBeInTheDocument();
     expect(setSiteSpikeMode).toHaveBeenCalledWith(true);
     confirm.mockRestore();
+  });
+
+  it('shows Auto / On / Off, logs past rushes and forces on after a confirm', async () => {
+    getSiteLoadSettings.mockResolvedValueOnce(autoSettings());
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(
+      <MemoryRouter>
+        <TrafficPanel />
+      </MemoryRouter>
+    );
+    const auto = await screen.findByRole('button', { name: 'Auto' });
+    expect(auto).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('rush-status')).toHaveTextContent('Off (automatic)');
+    expect(await screen.findByText(/peak about 2,400 visitors/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'On' }));
+    expect(confirm).toHaveBeenCalled();
+    expect(await screen.findByText('On (forced)')).toBeInTheDocument();
+    expect(setSiteRushControl).toHaveBeenCalledWith('on');
+    confirm.mockRestore();
+  });
+
+  it('refuses an off threshold above the on threshold without calling the server', async () => {
+    getSiteLoadSettings.mockResolvedValueOnce(autoSettings());
+    render(
+      <MemoryRouter>
+        <TrafficPanel />
+      </MemoryRouter>
+    );
+    const off = await screen.findByLabelText('Turn off below (visitors)');
+    fireEvent.change(off, { target: { value: '900' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save thresholds' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/must be lower/);
+    expect(setRushAutoSettings).not.toHaveBeenCalled();
+
+    fireEvent.change(off, { target: { value: '200' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save thresholds' }));
+    expect(await screen.findByText('Thresholds saved.')).toBeInTheDocument();
+    expect(setRushAutoSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ onVisitors: 500, offVisitors: 200 })
+    );
   });
 });
