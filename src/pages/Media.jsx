@@ -17,7 +17,6 @@ import {
   Youtube,
   Users,
   Film,
-  Pencil,
 } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
@@ -41,6 +40,7 @@ import {
   categoriesPresentInVideos,
   normalizeOfficialVideoCategory,
 } from '../constants/officialVideoCategories';
+import StaffToolsButton from '../components/ui/StaffToolsButton';
 
 function formatPublished(iso) {
   if (!iso) return null;
@@ -214,15 +214,11 @@ const Media = () => {
           <div className="max-w-3xl">
             <div className="flex flex-wrap items-center gap-3 mb-3">
               <p className="section-header mb-0">Studio library</p>
-              {isModerator && (
-                <Link
-                  to="/media/edit"
-                  className={`inline-flex items-center gap-1.5 text-xs font-mono tracking-widest text-neon-cyan hover:text-white rounded ${focusRing}`}
-                >
-                  <Pencil className="w-3 h-3" aria-hidden />
-                  Manage videos
-                </Link>
-              )}
+              <StaffToolsButton
+                visible={isModerator}
+                to="/media/edit"
+                label="Manage videos"
+              />
             </div>
             <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-white mb-4">
               Official Media

@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2, MessageCircleQuestion, Plus } from 'lucide-react';
+import { Loader2, MessageCircleQuestion } from 'lucide-react';
 
 import Button from '../ui/Buttons';
 import Card from '../ui/Card';
@@ -16,6 +16,7 @@ import {
   questionPath,
   questionsListPath,
 } from '../../services/openQuestionsService';
+import StaffToolsButton from '../ui/StaffToolsButton';
 
 const OpenQuestionsSection = ({
   projectId,
@@ -127,16 +128,12 @@ const OpenQuestionsSection = ({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {isStaff && projectId ? (
-            <Button
-              className="gap-2"
-              onClick={() => setFormOpen(true)}
-              disabled={busy}
-            >
-              <Plus className="w-4 h-4" />
-              Ask a question
-            </Button>
-          ) : null}
+          <StaffToolsButton
+            visible={Boolean(isStaff && projectId)}
+            label="Ask a question"
+            onClick={() => setFormOpen(true)}
+            disabled={busy}
+          />
           <Button variant="ghost" size="sm" className="gap-2" to={listHref}>
             View all questions
           </Button>
@@ -178,8 +175,8 @@ const OpenQuestionsSection = ({
               </p>
               {isStaff ? (
                 <p className="text-xs text-text-muted mt-2">
-                  Use “Ask a question” to put a decision in front of the
-                  community.
+                  Use “Staff · Ask a question” to put a decision in front of
+                  the community.
                 </p>
               ) : null}
             </div>

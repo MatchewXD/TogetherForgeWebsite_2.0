@@ -21,6 +21,7 @@ import { CONTRIBUTION_CATEGORIES } from '../constants/contributionCategories';
 import { isProjectCompleted } from '../services/projectsService';
 import { STAFF_CREDIT_PENDING_LABEL } from '../constants/staffCredit';
 import useStaffRole from '../hooks/useStaffRole';
+import StaffToolsButton from '../components/ui/StaffToolsButton';
 
 function groupBySubcategory(rows, orderedSubs) {
   const map = new Map();
@@ -215,14 +216,18 @@ const ProjectContributors = () => {
           <Card className="p-6 text-text-secondary text-sm">{error}</Card>
         )}
 
-        {!roleLoading && isModerator && project?.id && (
+        <StaffToolsButton
+          visible={Boolean(!roleLoading && isModerator && project?.id)}
+          label="Grant credit"
+          title="Grant contributor credit"
+        >
           <GrantCreditPanel
-            projectId={project.id}
+            projectId={project?.id}
             lockProject
             compact
             onChanged={() => setCreditTick((n) => n + 1)}
           />
-        )}
+        </StaffToolsButton>
 
         {!loading && !error && credits && (
           <>

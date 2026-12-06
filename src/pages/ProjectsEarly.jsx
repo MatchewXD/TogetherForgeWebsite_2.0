@@ -20,6 +20,7 @@ import {
 } from '../services/projectsService';
 import { EARLY_PHASE_DEFAULTS } from '../utils/phasePageContent';
 import { SHOW_RELEASED_GAMES } from '../constants/featureFlags';
+import StaffToolsButton from '../components/ui/StaffToolsButton';
 
 /** Local fallback when projects table is empty or offline */
 const FALLBACK_ACTIVE = {
@@ -159,14 +160,11 @@ const ProjectsEarly = () => {
             >
               All Contributors
             </Link>
-            {isModerator && (
-              <Link
-                to="/projects/early/edit"
-                className="text-xs font-mono tracking-widest px-3 py-1.5 rounded-full border border-neon-cyan text-neon-cyan hover:bg-neon-cyan/10 transition-colors"
-              >
-                Edit Page
-              </Link>
-            )}
+            <StaffToolsButton
+              visible={isModerator}
+              to="/projects/early/edit"
+              label="Edit page"
+            />
           </div>
         </header>
 
