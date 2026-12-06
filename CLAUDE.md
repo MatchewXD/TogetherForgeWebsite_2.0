@@ -202,9 +202,13 @@ schema snapshot and is out of date; trust `supabase/sql` instead.
 - **Every visitor:** `TrafficBeacon` calls the `record_traffic_heartbeat` RPC on each page and then
   at the interval the server returns (`beat_ms`: 40 s normally, 90/180 s under load;
   `supabase_launch_spike.sql`). Keep it cheap.
-- **Rush mode** (`src/utils/siteLoadMode.js`, hook `useSiteLoadMode`): a staff switch in
-  Moderator → Traffic (`site_load_settings.spike_mode`, delivered in every heartbeat reply) or
-  `VITE_SPIKE_MODE=true`. It stops the heartbeat (one check every 5 min), slows the staff Active-now
+- **Rush mode** (`src/utils/siteLoadMode.js`, hook `useSiteLoadMode`): turns itself on and off
+  (Auto: visitors online pass a threshold or jump sharply; off after staying low for 30 min;
+  `supabase_rush_mode_auto.sql`, checked in the existing 15 s heartbeat sweep, alerts to the
+  watchdog's Discord channel, logged in `rush_mode_events`), with an Auto / On / Off control and
+  thresholds in Moderator → Traffic (`site_load_settings`, delivered as `spike` in every heartbeat
+  reply), or `VITE_SPIKE_MODE=true`. During rush mode 1 visitor in 4 still reports presence every
+  5 min so Active now stays an estimate; don't remove that sample. It stops the heartbeat (one check every 5 min), slows the staff Active-now
   poll and skips the signed-in notices poll and page-change refresh. New per-visitor extras
   (polls, live counts) must check `isSpikeMode()` and switch off; pages, sign-up and Get Involved
   must never depend on it. Plan and launch-day checklist: `docs/LAUNCH_SPIKE_PLAN.md`.

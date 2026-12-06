@@ -24,6 +24,7 @@ Background: `docs/STAGING_LOAD_CHECK.md` (August probe) and the Forge #185 traff
 | e | `favicon.png` 352 kB → 28 kB (same 512 px image, 64-colour palette). The 80 unreferenced PNG masters (44 MB) moved from `public/images/` to `art/masters/images/` (same sub-paths), so they are no longer deployed. The site only uses the `.webp` files, which stay. `public/images` went from 51 MB to 7.3 MB. | `public/`, `art/masters/` |
 | 2 | **Rush mode** switch (below). | `RushModeCard.jsx`, `siteLoadMode.js`, `supabase_launch_spike.sql` |
 | 3 | Burst test: `scripts/staging-spike-test.mjs` (staging only). | `scripts/` |
+| 4 | **Automatic rush mode** (Forge #467): turns itself on and off, alerts Discord, logs each rush (Section 2a). | `supabase_rush_mode_auto.sql`, `RushModeCard.jsx`, `utils/rushModeSettings.js` |
 
 PNG masters moved (all now under `art/masters/images/`, same relative path):
 `Awards/` (Anvil, Hammer, Masterwork, Spark), all 49 `Badges/**/*.png`, `community-pulse/` (5),
@@ -45,28 +46,73 @@ branch commit. `scripts/key-magenta-spots.py` now reads from the new folder.
 - Nothing else changes: every page, sign-up, sign-in, Get Involved, claims and donations work the
   same.
 
-**How Matt flips it (under a minute):**
+Since Forge #467 rush mode is **automatic** (Section 2a); nobody has to be watching. The manual
+control is for planned moments (a scheduled stream, a launch post going out).
+
+**How Matt overrides it (under a minute):**
 
 1. Sign in on togetherforge.net → **Moderator Dashboard → Traffic**.
-2. **Rush mode** card → **Turn on rush mode** → confirm.
+2. **Rush mode** card → **On** (confirm) to force it on, **Off** to force it off, **Auto** to hand
+   it back to the server. A forced On/Off stays until you pick Auto again.
 3. New visitors get it on their first page. Open tabs get it at their next heartbeat (within 40 s
    normally; up to 3 minutes if the server had already slowed heartbeats because of load, which
    is itself the load-shedding working).
-4. To turn it off: same card → **Turn off rush mode**.
 
-If the site itself is struggling, flip it in Supabase instead: **SQL Editor** (production) →
+If the site itself is struggling, override it in Supabase instead: **SQL Editor** (production) →
 
 ```sql
-update public.site_load_settings set spike_mode = true, updated_at = now() where id = 1;
--- off again:
-update public.site_load_settings set spike_mode = false, updated_at = now() where id = 1;
+select public.rush_mode_set_control('on', null);    -- force on
+select public.rush_mode_set_control('off', null);   -- force off
+select public.rush_mode_set_control('auto', null);  -- back to automatic
 ```
+
+(Don't `update ... set spike_mode` directly any more: in Auto the next sweep puts it back.)
 
 Build-time fallback: `VITE_SPIKE_MODE=true` in Vercel env forces it on for every visitor, but it
 needs a redeploy (minutes), so use the switch above first.
 
 Rush mode needs `supabase/sql/supabase_launch_spike.sql` applied to production (the site works
-without it, there just is no switch).
+without it, there just is no switch), and `supabase/sql/supabase_rush_mode_auto.sql` after it for
+the automatic part, the alerts and the log.
+
+### 2a. Automatic rush mode and alerts (Forge #467)
+
+A streamer can pick up a Together Forge video with no warning, so the server watches the visitor
+count itself.
+
+- **On** when visitors online reach **500**, or jump to **3x the last hour's average** with at
+  least **150** online (a quiet site going from 40 to 160 in a few minutes).
+- **Off** once visitors stay below **250** for **30 minutes** in a row (any minute back above 250
+  restarts the 30 minutes). The gap between 500 and 250 plus the 30 minutes stops it flapping.
+- All five numbers are editable in Moderator → Traffic → Rush mode (**Save thresholds**). The
+  server refuses an off threshold at or above the on threshold.
+- **Cost:** no extra query per visitor. The check runs inside the heartbeat's existing shared
+  sweep (at most every 15 s, one visitor at a time), and reads ~60 per-minute samples for the
+  hourly average. While rush mode is on in Auto, a pg_cron job (`tf-rush-mode-check`, every
+  minute, does nothing otherwise) runs the same check, so rush mode still ends if everybody leaves.
+- **Counting during rush mode:** tabs check in every 5 minutes and only 1 in 4 of them (picked by a
+  hash of the session key) writes a presence row, so writes stay near zero (about 4 a second at
+  4,500 online). Active now shows **≈ 4x** that, marked as an estimate. Page views are still not
+  counted during rush mode.
+
+**Alerts: the Discord watchdog channel.** Every on and off (automatic or manual) posts to the same
+private Discord channel the database watchdog already uses (`watchdog_send`: pg_cron/pg_net, the
+webhook in Vault as `watchdog_discord_webhook`), for example
+"🚨 Rush mode ON (automatic). 612 visitors online. Passed 500 visitors online." and
+"✅ Rush mode OFF (automatic). 180 visitors online. Lasted 74 min, peak about 2,400 visitors."
+Why Discord and not email: it is already set up to push to Matt's phone (channel set to "All
+messages", `docs/MONITORING_AND_BACKUPS.md` Section 3), it is free and has no daily cap, and it
+sends from inside the database with no Edge Function or API key. Email through Resend would compete
+with sign-up confirmation emails for the daily quota at exactly the moment a rush happens (Free plan:
+100 a day), and the Resend key lives in Edge Function secrets, not in the database. If the watchdog
+is not set up the alert is skipped (the card says "Discord alerts are off") and rush mode still
+works.
+
+**Rush log:** `public.rush_mode_events`, one row per rush: start and end time, visitors at the start,
+the peak (and when), visitors at the end, whether it started/ended automatically or by staff, and
+the reason. The Rush mode card lists the last five; staff can read more with
+`select public.list_rush_mode_events(50);`. Visitor numbers during rush mode are the 1-in-4
+estimates. (Meant to feed Community Accomplishments later, Idea Vault #23.)
 
 ---
 
@@ -216,17 +262,30 @@ add it now (value `false`) so flipping it later is just an edit and redeploy.
 
 **The day before**
 
-- [ ] Section 5 done; `supabase_launch_spike.sql` applied on production and verified.
-- [ ] Site deployed from `main` with this branch merged; hard-refresh and check the Rush mode card
-      appears in Moderator → Traffic (showing **Off**).
+- [ ] Section 5 done; `supabase_launch_spike.sql` and then `supabase_rush_mode_auto.sql` applied
+      on production and verified.
+- [ ] Watchdog set up on production (`select public.watchdog_test();` arrives in Discord) and the
+      channel set to "All messages" on Matt's phone, so rush alerts reach him.
+- [ ] Site deployed from `main`; hard-refresh and check the Rush mode card in Moderator → Traffic
+      shows **Auto** selected and **Off (automatic)**, with the thresholds you want.
 - [ ] Sign up with a fresh email: the confirmation email arrives within a minute.
 - [ ] Open these tabs: Moderator → Traffic; Supabase → Reports (API, Database, Realtime, Auth);
       Supabase → Logs (API, Auth); Vercel → Usage; Resend → Emails.
 
-**When the video goes live / the streamer starts**
+**Rush mode is automatic.** On a normal day leave it on **Auto**: it turns on by itself (500
+online, or a 3x jump) and Discord tells you. The manual **On** is for planned moments.
 
-- [ ] Watch **Active now** and Supabase **Database CPU**.
-- [ ] **Turn on rush mode** when any of these happens:
+**Planned moment (you know when the stream or post goes out)**
+
+- [ ] 5 to 10 minutes before: Rush mode card → **On** (gets ahead of the first-minute burst, which
+      is when latency was worst on staging).
+- [ ] Afterwards, pick **Auto** (not Off): it stays on until visitors have been under 250 for 30
+      minutes, then turns itself off.
+
+**When a rush starts (Discord "Rush mode ON", or you notice it)**
+
+- [ ] Watch **Active now** (an estimate while rush mode is on) and Supabase **Database CPU**.
+- [ ] If rush mode did **not** come on by itself, force **On** when any of these happens:
   - Active now passes **~1,000** and is still climbing, or
   - Database CPU stays above **70%** for 2 minutes, or
   - API p95 latency (Reports) goes above **1 s**, or 5xx errors appear in the API logs, or
@@ -235,8 +294,10 @@ add it now (value `false`) so flipping it later is just an edit and redeploy.
       limit (Section 5, step 4) right away.
 - [ ] Watch Resend for bounces or quota warnings.
 
-**After the rush (Active now back under ~300 for 15 minutes)**
+**After the rush**
 
-- [ ] Turn rush mode off.
-- [ ] Note peak Active now, peak CPU and egress for the next plan decision.
+- [ ] Nothing to do in Auto: Discord says "Rush mode OFF" once visitors stayed under 250 for 30
+      minutes. If you forced it **On**, switch back to **Auto** (not Off).
+- [ ] Note the peak from the rush log (Rush mode card), peak CPU and egress for the next plan
+      decision.
 - [ ] Leave compute up for the rest of launch week; scale down after.
