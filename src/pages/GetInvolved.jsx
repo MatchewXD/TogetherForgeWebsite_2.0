@@ -401,31 +401,8 @@ const GetInvolved = () => {
       </header>
 
       <div className="container-custom relative z-10 py-14 md:py-20 space-y-20 md:space-y-28">
-        {/* Quick help line under the header, then the paths (most to least impact) */}
+        {/* The paths (most to least impact) */}
         <div className="space-y-10 md:space-y-12">
-          <p className="text-sm text-text-muted leading-relaxed max-w-2xl">
-            Questions first? Read{' '}
-            <Link to="/how-it-works" className="text-neon-cyan hover:underline">
-              How it works
-            </Link>{' '}
-            or the{' '}
-            <Link to="/faq" className="text-neon-cyan hover:underline">
-              FAQ
-            </Link>
-            . Found something broken on the site?{' '}
-            <Link to="/bugs/report" className="text-neon-cyan hover:underline">
-              Report a bug
-            </Link>
-            , or{' '}
-            <Link
-              to="/suggestions"
-              className="text-text-secondary hover:text-neon-cyan hover:underline"
-            >
-              suggest a website improvement
-            </Link>
-            .
-          </p>
-
           {/* 1 — text start (spot-end when art exists) */}
           <PathSection
             id="game-development"
@@ -685,11 +662,11 @@ const GetInvolved = () => {
           id="spread-the-word"
           headingId="spread-heading"
           title="Spread the word"
-          layout="text-start"
+          layout="centered"
           after={
-            <div className="max-w-2xl mt-6 space-y-4">
-              <ShareSiteButtons />
-              <div className="flex flex-wrap gap-3">
+            <div className="max-w-2xl mx-auto mt-6 space-y-4 text-center">
+              <ShareSiteButtons className="justify-center" />
+              <div className="flex flex-wrap gap-3 justify-center">
                 <Button
                   variant="secondary"
                   className="gap-2"

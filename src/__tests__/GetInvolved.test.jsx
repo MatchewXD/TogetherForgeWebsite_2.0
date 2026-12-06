@@ -1,5 +1,5 @@
 /**
- * Get Involved: help links under the header, the paths in order, and the community invitation.
+ * Get Involved: nothing between the header and the paths, the paths in order, and the community invitation.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
@@ -23,26 +23,20 @@ const renderGetInvolved = () =>
     </MemoryRouter>
   );
 
-describe('GetInvolved header help line', () => {
-  it('has no Start here block, and keeps the help links above Game Development', () => {
+describe('GetInvolved under the header', () => {
+  it('has no Start here block and no "Questions first?" help line', () => {
     const { container } = renderGetInvolved();
     expect(screen.queryByRole('heading', { name: /start here/i })).toBeNull();
     expect(container.querySelector('#start-here')).toBeNull();
     expect(screen.queryByRole('link', { name: /join or sign in/i })).toBeNull();
 
-    const faq = screen.getByRole('link', { name: /^faq$/i });
-    expect(faq.getAttribute('href')).toBe('/faq');
+    expect(screen.queryByText(/questions first/i)).toBeNull();
+    expect(screen.queryByRole('link', { name: /^faq$/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /how it works/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /report a bug/i })).toBeNull();
     expect(
-      screen.getByRole('link', { name: /how it works/i }).getAttribute('href')
-    ).toBe('/how-it-works');
-    expect(
-      screen.getByRole('link', { name: /report a bug/i }).getAttribute('href')
-    ).toBe('/bugs/report');
-
-    const gameDev = container.querySelector('#game-development');
-    expect(
-      faq.compareDocumentPosition(gameDev) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
+      screen.queryByRole('link', { name: /suggest a website improvement/i })
+    ).toBeNull();
   });
 });
 
@@ -152,12 +146,17 @@ describe('GetInvolved spread the word', () => {
     expect(ids.indexOf('platform-skills')).toBeLessThan(spread);
   });
 
-  it('has a quiet link to website suggestions', () => {
-    renderPage();
-    expect(
-      screen
-        .getByRole('link', { name: /suggest a website improvement/i })
-        .getAttribute('href')
-    ).toBe('/suggestions');
+  it('is a centered section like Platform & Other Skills', () => {
+    const { container } = renderPage();
+    const section = container.querySelector('#spread-the-word');
+    expect(section.querySelector('.mx-auto.text-center')).toBeTruthy();
+    const youtube = within(section).getByRole('link', {
+      name: /subscribe on youtube/i,
+    });
+    expect(youtube.parentElement.className).toContain('justify-center');
+    const copy = within(section).getByRole('button', {
+      name: /copy link to together forge/i,
+    });
+    expect(copy.parentElement.className).toContain('justify-center');
   });
 });
