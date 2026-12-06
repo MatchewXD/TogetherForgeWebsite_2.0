@@ -31,7 +31,7 @@ const HeroSection = () => {
 
           {/* Tagline */}
           <p className="max-w-2xl mx-auto text-xl md:text-2xl text-text-secondary mb-10 tracking-tight">
-                      Games built by the community, for the community.
+            Games supported by the community, made for the community.
           </p>
 
           {/* CTA Buttons */}
