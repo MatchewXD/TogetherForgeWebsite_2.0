@@ -22,6 +22,7 @@ vi.mock('../lib/supabase', () => ({
 
 import {
   getPublicSupportSummary,
+  getPublicStudioSupporterCount,
   getPublicRecentDonations,
   getPublicFundContributors,
   hydrateContributorProfiles,
@@ -140,6 +141,25 @@ describe('donationsService.getPublicSupportSummary', () => {
     expect(recent.items[1].username).toBe('forge_dev');
     expect(recent.items[1].avatarUrl).toBe('https://example.com/a.png');
     expect(recent.items[1].label).toBe('forge_dev');
+  });
+});
+
+describe('getPublicStudioSupporterCount', () => {
+  beforeEach(() => {
+    rpc.mockReset();
+  });
+
+  it('returns the unique supporter count from the RPC', async () => {
+    rpc.mockResolvedValue({ data: 7, error: null });
+    await expect(getPublicStudioSupporterCount()).resolves.toBe(7);
+    expect(rpc).toHaveBeenCalledWith('get_public_studio_supporter_count');
+  });
+
+  it('returns null when the RPC is missing or fails', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'not found' } });
+    await expect(getPublicStudioSupporterCount()).resolves.toBeNull();
+    rpc.mockRejectedValue(new Error('network'));
+    await expect(getPublicStudioSupporterCount()).resolves.toBeNull();
   });
 });
 

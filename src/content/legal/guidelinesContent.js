@@ -1,8 +1,11 @@
+import { LEGAL_PUBLISH_DATE } from '../../constants/legal';
+
 /** Community Guidelines — exact product text for rendering */
 export const guidelinesMeta = {
   title: 'Together Forge Community Guidelines',
   shortTitle: 'Community Guidelines',
   path: '/guidelines',
+  lastUpdated: LEGAL_PUBLISH_DATE,
 };
 
 export const guidelinesSections = [

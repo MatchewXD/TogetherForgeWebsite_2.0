@@ -9,6 +9,7 @@ import TimeSeriesChart from '../ui/dashboard/TimeSeriesChart';
 import { mergeTrafficPages } from '../../utils/trafficPageLabel';
 import RushModeCard from './RushModeCard';
 import useSiteLoadMode from '../../hooks/useSiteLoadMode';
+import { isSpikeMode } from '../../utils/siteLoadMode';
 import {
   TRAFFIC_ACTIVE_POLL_MS,
   TRAFFIC_ACTIVE_POLL_SPIKE_MS,
@@ -68,6 +69,7 @@ const TrafficPanel = () => {
   const [range, setRange] = useState(TRAFFIC_DEFAULT_RANGE);
   const [metric, setMetric] = useState('concurrent');
   const [activeNow, setActiveNow] = useState(0);
+  const [activeEstimated, setActiveEstimated] = useState(false);
   const [report, setReport] = useState(emptyReport);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -79,6 +81,7 @@ const TrafficPanel = () => {
     try {
       const live = await getTrafficActiveNow();
       setActiveNow(live.activeNow);
+      setActiveEstimated(Boolean(live.estimated));
     } catch (e) {
       if (e?.code === 'TABLE_MISSING') setSetupHint(true);
     }
@@ -91,7 +94,9 @@ const TrafficPanel = () => {
     try {
       const data = await getTrafficReport(id);
       setReport(data);
-      setActiveNow(data.activeNow);
+      // In rush mode only a sample of visitors reports in; the live poll
+      // returns the estimate, so the report's raw count is not used then.
+      if (!isSpikeMode()) setActiveNow(data.activeNow);
       setSetupHint(false);
     } catch (e) {
       if (e?.code === 'TABLE_MISSING') {
@@ -190,8 +195,14 @@ const TrafficPanel = () => {
           </span>
         </div>
         <div className="text-5xl sm:text-6xl font-bold text-neon-cyan tabular-nums tracking-tight leading-none">
+          {activeEstimated ? '≈' : ''}
           {formatInt(activeNow)}
         </div>
+        {activeEstimated ? (
+          <p className="text-[11px] text-text-muted mt-2">
+            Estimate: during rush mode 1 visitor in 4 checks in every 5 minutes.
+          </p>
+        ) : null}
       </Card>
 
       <RushModeCard />

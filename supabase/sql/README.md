@@ -114,6 +114,7 @@ Run **top to bottom**. Skip the “skip / optional” section unless you need th
 40. `supabase_donations_public_feed.sql` — MRR + recent public feed RPCs  
 40b. `supabase_kofi_runway.sql` — Ko-fi personal runway payments + coverage settings  
 40c. `supabase_kofi_runway_stack.sql` — runway totals from Ko-fi ledger only; optional PayPal net  
+40d. `supabase_public_supporter_count.sql` — unique studio supporter count for Transparency  
 41. `supabase_billing_account.sql` — My Plan / Billing RPCs + own-row RLS  
 42. `supabase_subscription_renewal_credit.sql` — subscription credit identity columns  
 43. `supabase_donation_project_attribution.sql` — attach studio donations to active project  
@@ -141,6 +142,7 @@ Run **top to bottom**. Skip the “skip / optional” section unless you need th
 50. `supabase_votes_likes_lockdown.sql` — **after the security audit fixes**: vote / like tables (`votes`, showcase likes, Founders Thoughts likes, comment likes, Open Question supports) readable only by their owner and staff; public totals from count columns and aggregate-only RPCs (deploy the site code first)  
 51. `supabase_ideas_trending.sql` — **after the votes lockdown**: `ideas.trending_score` (time-decayed likes, half-life 3 days, 30 day window) refreshed hourly by pg_cron for the Ideas page "Trending" sort  
 52. `supabase_launch_spike.sql` — **after `supabase_traffic.sql` and `supabase_scale_prep.sql`**: rush-mode switch, adaptive heartbeat, `traffic_pageviews` 90-day retention + daily rollup, cached Home stats (pg_cron)  
+53. `supabase_rush_mode_auto.sql` — **after `supabase_launch_spike.sql`** (and, for the alerts, `supabase_watchdog.sql` + its Vault webhook): automatic rush mode (Auto / On / Off, thresholds), Discord alerts on each on/off, `rush_mode_events` log, pg_cron `tf-rush-mode-check`  
 
 ### After apply (optional cleanup)
 
@@ -232,6 +234,7 @@ supabase db query --linked -f supabase/sql/supabase_page_content.sql
 supabase db query --linked -f supabase/sql/supabase_donations_stripe.sql
 supabase db query --linked -f supabase/sql/supabase_stripe_subscriptions.sql
 supabase db query --linked -f supabase/sql/supabase_donations_public_feed.sql
+supabase db query --linked -f supabase/sql/supabase_public_supporter_count.sql
 supabase db query --linked -f supabase/sql/supabase_billing_account.sql
 supabase db query --linked -f supabase/sql/supabase_subscription_renewal_credit.sql
 supabase db query --linked -f supabase/sql/supabase_donation_project_attribution.sql
@@ -320,6 +323,7 @@ supabase db query --linked -f supabase/sql/supabase_task_limit_bypass.sql
 | `supabase_studio_published_expenses.sql` | Published LLC operating expenses (Transparency; Relay Operating only) |
 | `supabase_traffic.sql` | Staff Traffic dashboard (first-party; staff aggregates only) |
 | `supabase_launch_spike.sql` | Rush mode switch, adaptive heartbeat, pageview retention/rollup, cached Home stats |
+| `supabase_rush_mode_auto.sql` | Automatic rush mode, Discord alerts, rush log (Forge #467) |
 | `supabase_staff_credit.sql` | Staff Grant Credit (off-site help; pending email bind; audit) |
 | `supabase_conduct.sql` | Staff Conduct queue (reports, strikes, restrictions; private) |
 | `supabase_claim_limit.sql` | **Superseded** by anti-hoarding |
@@ -365,6 +369,7 @@ supabase db query --linked -f supabase/sql/supabase_task_limit_bypass.sql
 | `supabase_founders_thoughts.sql` | Founders Thoughts + likes |
 | `supabase_donations_stripe.sql` | Stripe donation columns + summary |
 | `supabase_donations_public_feed.sql` | MRR + recent feed RPCs |
+| `supabase_public_supporter_count.sql` | Unique studio supporter count (Transparency) |
 | `supabase_kofi_runway.sql` | Ko-fi personal runway payments + months-of-coverage setting |
 | `supabase_stripe_subscriptions.sql` | Webhook log + subscriptions |
 | `supabase_mechanic_demos.sql` | Optional future Mechanic Lab tables |
@@ -395,6 +400,16 @@ supabase db query --linked -f supabase/sql/supabase_task_limit_bypass.sql
 - `traffic_pageviews`: raw rows older than 90 days roll up into `traffic_pageviews_daily` / `traffic_visitors_daily` and are deleted daily by pg_cron (`tf-traffic-rollup`). `get_traffic_report` reads both.
 - `get_public_community_stats()` reads a one-row cache refreshed every minute by pg_cron (`tf-community-stats`); the counting moved to the internal `compute_public_community_stats()`.
 - Needs `pg_cron` (the file enables it), `is_staff()` and the traffic tables. The site code works with or without it.
+- Run on **staging first**, then production, outside a spike. Verify with the queries at the end of the file.
+
+## Automatic rush mode (run on every project)
+
+`supabase_rush_mode_auto.sql` (Forge #467), after `supabase_launch_spike.sql`. Re-runnable.
+
+- `site_load_settings.rush_control`: `auto` (default), `on` or `off`. Auto turns rush mode on when visitors online reach `auto_on_visitors` (500) or jump to `auto_jump_factor` (3) x the last hour's average with at least `auto_jump_min_visitors` (150), and off after `auto_off_minutes` (30) below `auto_off_visitors` (250). Staff change all of it in Moderator → Traffic (`set_site_rush_control`, `set_rush_auto_settings`). SQL Editor: `select public.rush_mode_set_control('on' | 'off' | 'auto', null);` (a direct `update ... set spike_mode` is undone by Auto within 15 s).
+- The check runs in the heartbeat's existing 15 s sweep (now `traffic_sweep()`); pg_cron `tf-rush-mode-check` runs it every minute only while rush mode is on in Auto, so it can end when nobody is left.
+- During rush mode 1 visitor in 4 (hash of the session key) writes presence once per 5 minute check-in; Active now is 4x that and flagged `estimated`.
+- Each on/off posts to the watchdog's Discord channel (`watchdog_send`, Vault `watchdog_discord_webhook`) and is logged in `rush_mode_events` (start, end, start/peak/end visitors, auto or manual). Without the watchdog the alert is skipped with a warning.
 - Run on **staging first**, then production, outside a spike. Verify with the queries at the end of the file.
 
 ## Launch prep (run on every project)

@@ -67,3 +67,110 @@ describe('FinanceDashboard published expenses', () => {
     expect(screen.getAllByText('$5.00').length).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe('FinanceDashboard community support', () => {
+  const recent = [
+    {
+      amountCents: 2500,
+      createdAt: new Date().toISOString(),
+      isRecurring: true,
+      isAnonymous: false,
+      username: 'forgefan',
+      label: 'forgefan',
+    },
+    {
+      amountCents: 9900,
+      createdAt: new Date().toISOString(),
+      isRecurring: false,
+      isAnonymous: true,
+      username: null,
+      label: 'Anonymous Supporter',
+    },
+  ];
+
+  it('shows people backing the studio instead of balances', () => {
+    renderDash({
+      summary: {
+        ...summary,
+        studioTotalCents: 12400,
+        studioPaymentCount: 3,
+        studioSubscriberCount: 1,
+        studioMrrCents: 2500,
+      },
+      recentItems: recent,
+      supporterCount: 2,
+      donationsEnabled: true,
+    });
+
+    expect(screen.queryByText(/Available to spend/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Processing fees/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Total raised').closest('div')?.parentElement).toHaveTextContent('$124');
+    expect(screen.getByText('Supporters').closest('div')?.parentElement).toHaveTextContent('2');
+    expect(
+      screen.getByText('Monthly supporters').closest('div')?.parentElement
+    ).toHaveTextContent('$25/mo');
+
+    const named = screen.getByText('forgefan').closest('li');
+    expect(named).toHaveTextContent('$25');
+    expect(named).toHaveTextContent(/Monthly/i);
+
+    const anon = screen.getByText('Anonymous supporter').closest('li');
+    expect(anon).not.toHaveTextContent('$99');
+
+    expect(
+      screen.getByRole('link', { name: /See everyone on the Support page/i })
+    ).toHaveAttribute('href', '/donate');
+    expect(
+      screen.getByText(
+        'A share of net support is set aside for taxes and legal obligations.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('falls back to a payment count when the supporter count is unknown', () => {
+    renderDash({ recentItems: recent, supporterCount: null, donationsEnabled: true });
+    expect(screen.queryByText('Supporters')).not.toBeInTheDocument();
+    expect(screen.getByText('Contributions').closest('div')?.parentElement).toHaveTextContent('1');
+  });
+
+  it('shows at most six recent supporters', () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({
+      amountCents: 500,
+      createdAt: new Date().toISOString(),
+      isRecurring: false,
+      isAnonymous: false,
+      username: `fan${i}`,
+      label: `fan${i}`,
+    }));
+    renderDash({ recentItems: many, supporterCount: 9, donationsEnabled: true });
+    expect(screen.getByText('fan5')).toBeInTheDocument();
+    expect(screen.queryByText('fan6')).not.toBeInTheDocument();
+  });
+
+  it('shows a calm empty state when donations are switched off', () => {
+    renderDash({
+      summary: { studioTotalCents: 0, studioPaymentCount: 0, source: 'empty' },
+      recentItems: [],
+      donationsEnabled: false,
+    });
+    expect(
+      screen.getByText('Studio support has not opened yet')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Total raised')).not.toBeInTheDocument();
+  });
+
+  it('shows a first-supporters empty state when donations are on', () => {
+    renderDash({
+      summary: { studioTotalCents: 0, studioPaymentCount: 0, source: 'empty' },
+      recentItems: [],
+      donationsEnabled: true,
+    });
+    expect(screen.getByText('No studio support yet')).toBeInTheDocument();
+  });
+
+  it('keeps past support visible with a paused note when donations are off', () => {
+    renderDash({ recentItems: recent, supporterCount: 2, donationsEnabled: false });
+    expect(screen.getByText('forgefan')).toBeInTheDocument();
+    expect(screen.getByText(/New studio support is paused/i)).toBeInTheDocument();
+  });
+});
