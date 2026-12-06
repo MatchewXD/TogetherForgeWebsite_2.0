@@ -1,5 +1,5 @@
 /**
- * Get Involved: a brand-new visitor sees concrete first steps with working links.
+ * Get Involved: help links under the header, the paths in order, and the community invitation.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
@@ -16,33 +16,69 @@ vi.mock('../utils/userNotices', () => ({
 import GetInvolved from '../pages/GetInvolved';
 import { DISCORD_URL, X_URL, YOUTUBE_URL } from '../constants/communityLinks';
 
-describe('GetInvolved start here', () => {
-  it('shows first steps that link to sign-in, open work and ideas', () => {
-    render(
-      <MemoryRouter>
-        <GetInvolved />
-      </MemoryRouter>
-    );
+const renderGetInvolved = () =>
+  render(
+    <MemoryRouter>
+      <GetInvolved />
+    </MemoryRouter>
+  );
 
-    expect(
-      screen.getByRole('heading', { name: /new here\? start here/i })
-    ).toBeTruthy();
+describe('GetInvolved header help line', () => {
+  it('has no Start here block, and keeps the help links above Game Development', () => {
+    const { container } = renderGetInvolved();
+    expect(screen.queryByRole('heading', { name: /start here/i })).toBeNull();
+    expect(container.querySelector('#start-here')).toBeNull();
+    expect(screen.queryByRole('link', { name: /join or sign in/i })).toBeNull();
 
+    const faq = screen.getByRole('link', { name: /^faq$/i });
+    expect(faq.getAttribute('href')).toBe('/faq');
     expect(
-      screen.getByRole('link', { name: /join or sign in/i }).getAttribute('href')
-    ).toBe('/account?next=%2Fopen-work');
-    expect(
-      screen.getByRole('link', { name: /see open work/i }).getAttribute('href')
-    ).toBe('/open-work');
-    expect(
-      screen.getByRole('link', { name: /browse ideas/i }).getAttribute('href')
-    ).toBe('/ideas');
+      screen.getByRole('link', { name: /how it works/i }).getAttribute('href')
+    ).toBe('/how-it-works');
     expect(
       screen.getByRole('link', { name: /report a bug/i }).getAttribute('href')
     ).toBe('/bugs/report');
+
+    const gameDev = container.querySelector('#game-development');
     expect(
-      screen.getByRole('link', { name: /^faq$/i }).getAttribute('href')
-    ).toBe('/faq');
+      faq.compareDocumentPosition(gameDev) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+});
+
+describe('GetInvolved join the community', () => {
+  it('invites people to Discord and X', () => {
+    renderGetInvolved();
+    const section = screen
+      .getByRole('heading', { name: /^join the community$/i })
+      .closest('section');
+    expect(section.id).toBe('community');
+    const s = within(section);
+    expect(s.getByText(/come say hi on discord/i)).toBeTruthy();
+    expect(
+      s.getByRole('link', { name: /join the discord/i }).getAttribute('href')
+    ).toBe(DISCORD_URL);
+    expect(
+      s.getByRole('link', { name: /follow on x/i }).getAttribute('href')
+    ).toBe(X_URL);
+    expect(screen.queryByText(/coordinate on discord/i)).toBeNull();
+  });
+
+  it('ends the paths with Platform skills, community, spread the word, then support', () => {
+    const { container } = renderGetInvolved();
+    const ids = Array.from(container.querySelectorAll('section[id]')).map(
+      (el) => el.id
+    );
+    expect(ids).toEqual([
+      'game-development',
+      'ideas-feedback',
+      'content-creation',
+      'community-moderation',
+      'platform-skills',
+      'community',
+      'spread-the-word',
+      'support-studio',
+    ]);
   });
 });
 
