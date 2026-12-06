@@ -387,14 +387,14 @@ const GetInvolved = () => {
               Get Involved
             </h1>
             <p className="text-base sm:text-lg text-white/85 leading-relaxed max-w-xl">
-              Together Forge is built by volunteers: game work, ideas, media,
-              community care, platform skills, and optional support. Find the
-              path that fits you.
+              Together Forge is supported by its community. You can help through
+              game development, ideas and feedback, content, community care,
+              platform skills, spreading the word, or funding the studio. Find
+              the path that fits you.
             </p>
             <p className="mt-3 text-sm text-white/70 leading-relaxed max-w-xl">
-              Paid opportunities will open later once studio income is stable.
-              For now, contributions are volunteer with public credit where the
-              product supports it.
+              Helping is voluntary. Your contributions are credited publicly on
+              your profile and in the games you help make.
             </p>
           </div>
         </div>
