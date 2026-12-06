@@ -150,13 +150,28 @@ describe('GetInvolved spread the word', () => {
     const { container } = renderPage();
     const section = container.querySelector('#spread-the-word');
     expect(section.querySelector('.mx-auto.text-center')).toBeTruthy();
-    const youtube = within(section).getByRole('link', {
-      name: /subscribe on youtube/i,
-    });
-    expect(youtube.parentElement.className).toContain('justify-center');
-    const copy = within(section).getByRole('button', {
-      name: /copy link to together forge/i,
-    });
-    expect(copy.parentElement.className).toContain('justify-center');
+    expect(
+      section.querySelector('[data-testid="share-actions"]').closest('.max-w-2xl')
+    ).toBeNull();
+  });
+
+  it('puts every action in one row of equal-width buttons (2 columns on phones)', () => {
+    const { container } = renderPage();
+    const section = container.querySelector('#spread-the-word');
+    const s = within(section);
+    const row = section.querySelector('[data-testid="share-actions"]');
+    expect(row.className).toContain('grid-cols-2');
+    expect(row.className).toContain('md:grid-flow-col');
+    expect(row.className).toContain('md:auto-cols-fr');
+    const actions = [
+      s.getByRole('button', { name: /copy link to together forge/i }),
+      s.getByRole('link', { name: /subscribe on youtube/i }),
+      s.getByRole('link', { name: /follow on x/i }),
+      s.getByRole('link', { name: /join the discord/i }),
+    ];
+    for (const el of actions) {
+      expect(el.parentElement).toBe(row);
+      expect(el.className).toContain('w-full');
+    }
   });
 });

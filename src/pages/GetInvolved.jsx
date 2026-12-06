@@ -17,7 +17,9 @@ import Modal from '../components/ui/Modal';
 import DiscordLink from '../components/ui/DiscordLink';
 import XLink from '../components/ui/XLink';
 import VolunteerOfferForm from '../components/getInvolved/VolunteerOfferForm';
-import ShareSiteButtons from '../components/getInvolved/ShareSiteButtons';
+import ShareSiteButtons, {
+  SHARE_ACTION_CLASS,
+} from '../components/getInvolved/ShareSiteButtons';
 import { COMMUNITY_MODERATOR_ACTIVITIES } from '../constants/volunteer';
 import { YOUTUBE_URL } from '../constants/communityLinks';
 
@@ -664,23 +666,20 @@ const GetInvolved = () => {
           title="Spread the word"
           layout="centered"
           after={
-            <div className="max-w-2xl mx-auto mt-6 space-y-4 text-center">
-              <ShareSiteButtons className="justify-center" />
-              <div className="flex flex-wrap gap-3 justify-center">
-                <Button
-                  variant="secondary"
-                  className="gap-2"
-                  href={YOUTUBE_URL}
-                  target="_blank"
-                >
-                  <Youtube className="w-4 h-4" aria-hidden />
-                  Subscribe on YouTube
-                  <ExternalLink className="w-3.5 h-3.5 opacity-80" aria-hidden />
-                </Button>
-                <XLink variant="button" labelKey="follow" />
-                <DiscordLink variant="button" labelKey="join" />
-              </div>
-            </div>
+            <ShareSiteButtons className="mt-8">
+              <Button
+                variant="secondary"
+                className={SHARE_ACTION_CLASS}
+                href={YOUTUBE_URL}
+                target="_blank"
+              >
+                <Youtube className="w-4 h-4 shrink-0" aria-hidden />
+                Subscribe on YouTube
+                <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-80" aria-hidden />
+              </Button>
+              <XLink variant="button" labelKey="follow" className="w-full h-full text-center" />
+              <DiscordLink variant="button" labelKey="join" className="w-full h-full text-center" />
+            </ShareSiteButtons>
           }
         >
           <p>

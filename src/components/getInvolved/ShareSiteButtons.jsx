@@ -1,6 +1,9 @@
 /**
  * "Spread the word" share buttons: native share sheet where the browser has
  * one (navigator.share, mostly phones), and a copy-link button everywhere.
+ * Extra actions (Subscribe, Follow, Join) can be passed as children: they join
+ * the same row. Phones get 2 equal columns; tablet and up put every action in
+ * one row of equal-width buttons across the available width.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -20,7 +23,10 @@ function siteHomeUrl() {
   return `${window.location.origin}/`;
 }
 
-const ShareSiteButtons = ({ className = '' }) => {
+/** Class for each action in the row so all buttons fill equal cells. */
+export const SHARE_ACTION_CLASS = 'w-full h-full gap-2 text-center';
+
+const ShareSiteButtons = ({ className = '', children = null }) => {
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const resetTimer = useRef(null);
@@ -56,31 +62,37 @@ const ShareSiteButtons = ({ className = '' }) => {
   };
 
   return (
-    <div className={`flex flex-wrap items-center gap-3 ${className}`}>
-      {canNativeShare ? (
-        <Button type="button" className="gap-2" onClick={nativeShare}>
-          <Share2 className="w-4 h-4" aria-hidden />
-          Share Together Forge
-        </Button>
-      ) : null}
-      <Button
-        type="button"
-        variant={canNativeShare ? 'secondary' : 'primary'}
-        className="gap-2"
-        onClick={copyLink}
+    <div className={className}>
+      <div
+        className="grid grid-cols-2 gap-3 md:grid-flow-col md:auto-cols-fr md:grid-cols-none"
+        data-testid="share-actions"
       >
-        {copied ? (
-          <Check className="w-4 h-4" aria-hidden />
-        ) : (
-          <Link2 className="w-4 h-4" aria-hidden />
-        )}
-        {copied ? 'Link copied' : 'Copy link to Together Forge'}
-      </Button>
+        {canNativeShare ? (
+          <Button type="button" className={SHARE_ACTION_CLASS} onClick={nativeShare}>
+            <Share2 className="w-4 h-4 shrink-0" aria-hidden />
+            Share Together Forge
+          </Button>
+        ) : null}
+        <Button
+          type="button"
+          variant={canNativeShare ? 'secondary' : 'primary'}
+          className={SHARE_ACTION_CLASS}
+          onClick={copyLink}
+        >
+          {copied ? (
+            <Check className="w-4 h-4 shrink-0" aria-hidden />
+          ) : (
+            <Link2 className="w-4 h-4 shrink-0" aria-hidden />
+          )}
+          {copied ? 'Link copied' : 'Copy link to Together Forge'}
+        </Button>
+        {children}
+      </div>
       <span className="sr-only" aria-live="polite">
         {copied ? 'Link copied to clipboard' : ''}
       </span>
       {copyFailed ? (
-        <p className="w-full text-sm text-text-muted">
+        <p className="mt-3 text-center text-sm text-text-muted">
           Could not copy automatically. The link is{' '}
           <span className="text-text-secondary select-all">{siteHomeUrl()}</span>
         </p>
