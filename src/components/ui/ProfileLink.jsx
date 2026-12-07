@@ -12,8 +12,11 @@ const ProfileLink = ({
   title,
   stopPropagation = true,
   onClick,
+  hash = '',
 }) => {
-  const to = publicProfilePath(username);
+  const base = publicProfilePath(username);
+  const anchor = String(hash || '').replace(/^#/, '');
+  const to = base && anchor ? `${base}#${anchor}` : base;
 
   if (!to) {
     return <span className={className}>{children}</span>;

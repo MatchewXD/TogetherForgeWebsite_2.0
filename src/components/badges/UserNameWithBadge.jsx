@@ -12,6 +12,7 @@ import BadgeIcon from './BadgeIcon';
  *   className?: string,
  *   linkClassName?: string,
  *   stopPropagation?: boolean,
+ *   profileHash?: string,
  * }} props
  */
 export default function UserNameWithBadge({
@@ -21,6 +22,7 @@ export default function UserNameWithBadge({
   className = '',
   linkClassName = '',
   stopPropagation = true,
+  profileHash = '',
 }) {
   const name = displayName || username || 'Member';
 
@@ -32,6 +34,7 @@ export default function UserNameWithBadge({
         username={username}
         className={`truncate ${linkClassName}`}
         stopPropagation={stopPropagation}
+        hash={profileHash}
       >
         {name}
       </ProfileLink>

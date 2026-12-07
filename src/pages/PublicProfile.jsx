@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useLocation, Link } from 'react-router-dom';
 import {
   Lightbulb,
   CheckCircle2,
@@ -15,7 +15,6 @@ import {
   Heart,
   Hammer,
   Award,
-  Film,
   Hexagon,
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -52,11 +51,12 @@ import {
 import { badgesService } from '../services/badgesService';
 import { sortBadgesByCatalog } from '../constants/badges';
 import BadgeIcon from '../components/badges/BadgeIcon';
+import { getContributionCount } from '../services/contributionsService';
+import ProfileContributions from '../components/profile/ProfileContributions';
 import {
-  listUserOfficialMediaCredits,
-  listUserStaffCredits,
-} from '../services/contributorsService';
-import { STAFF_CREDIT_SOURCE_LABEL } from '../constants/staffCredit';
+  CONTRIBUTIONS_ANCHOR,
+  formatContributionCount,
+} from '../constants/contributions';
 import { fetchPublicForgeMarksProfile } from '../services/forgeMarksService';
 import {
   formatForgeMarks,
@@ -138,11 +138,9 @@ const PublicProfile = () => {
     tasksCompleted: 0,
     tasksActive: 0,
   });
-  const [recentIdeas, setRecentIdeas] = useState([]);
-  const [completedTasks, setCompletedTasks] = useState([]);
   const [activeClaims, setActiveClaims] = useState([]);
   const [support, setSupport] = useState(null);
-  const [officialMediaCredits, setOfficialMediaCredits] = useState([]);
+  const [contributionTotal, setContributionTotal] = useState(null);
   const [forgeMarks, setForgeMarks] = useState(null);
   const [earnedBadges, setEarnedBadges] = useState([]);
   const [pinnedBadgeKey, setPinnedBadgeKey] = useState(null);
@@ -155,6 +153,7 @@ const PublicProfile = () => {
   const [viewerShell, setViewerShell] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [discordCopied, setDiscordCopied] = useState(false);
+  const { hash } = useLocation();
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -163,6 +162,7 @@ const PublicProfile = () => {
   }, []);
 
   useEffect(() => {
+    if (window.location.hash) return;
     window.scrollTo(0, 0);
   }, [username]);
 
@@ -188,7 +188,7 @@ const PublicProfile = () => {
       if (error || !data) {
         setNotFound(true);
         setProfile(null);
-        setOfficialMediaCredits([]);
+        setContributionTotal(null);
         setForgeMarks(null);
         setLoadError(error?.message || null);
         // Help the signed-in viewer understand their own account state
@@ -210,7 +210,7 @@ const PublicProfile = () => {
         setUnavailable(true);
         setNotFound(false);
         setProfile(null);
-        setOfficialMediaCredits([]);
+        setContributionTotal(null);
         setForgeMarks(null);
         setLoading(false);
         return;
@@ -238,13 +238,10 @@ const PublicProfile = () => {
         ideasRes,
         completedCountRes,
         activeCountRes,
-        ideasListRes,
-        completedListRes,
         activeListRes,
         supportRes,
-        officialMediaRes,
         forgeMarksRes,
-        staffCreditsRes,
+        contributionTotalRes,
       ] = await Promise.all([
         supabase
           .from('ideas')
@@ -261,19 +258,6 @@ const PublicProfile = () => {
           .eq('user_id', data.id)
           .in('status', ['Active', 'PendingReview']),
         supabase
-          .from('ideas')
-          .select('id, title, votes, created_at, status')
-          .eq('user_id', data.id)
-          .order('votes', { ascending: false })
-          .limit(30),
-        supabase
-          .from('task_claims')
-          .select(claimsSelect)
-          .eq('user_id', data.id)
-          .eq('status', 'Completed')
-          .order('reviewed_at', { ascending: false, nullsFirst: false })
-          .limit(40),
-        supabase
           .from('task_claims')
           .select(claimsSelect)
           .eq('user_id', data.id)
@@ -283,9 +267,8 @@ const PublicProfile = () => {
         supabase.rpc('get_public_profile_support', {
           p_user_id: data.id,
         }),
-        listUserOfficialMediaCredits(data.id),
         fetchPublicForgeMarksProfile(data.id).catch(() => null),
-        listUserStaffCredits(data.id),
+        getContributionCount(data.id).catch(() => null),
       ]);
 
       if (!mounted) return;
@@ -296,21 +279,7 @@ const PublicProfile = () => {
         tasksActive: activeCountRes.count ?? 0,
       });
 
-      const ideas = ideasListRes.data || [];
-      // Ensure most-voted first (DB order may fail if votes null)
-      ideas.sort((a, b) => (Number(b.votes) || 0) - (Number(a.votes) || 0));
-      setRecentIdeas(ideas);
-
-      const taskCredits = !completedListRes.error && completedListRes.data
-        ? completedListRes.data.map((row) => ({
-            ...mapClaimRow(row),
-            kind: 'task',
-          }))
-        : [];
-      const staffCredits = Array.isArray(staffCreditsRes)
-        ? staffCreditsRes
-        : [];
-      setCompletedTasks([...taskCredits, ...staffCredits]);
+      setContributionTotal(contributionTotalRes);
 
       if (!activeListRes.error && activeListRes.data) {
         setActiveClaims(activeListRes.data.map(mapClaimRow));
@@ -337,9 +306,6 @@ const PublicProfile = () => {
         setSupport(null);
       }
 
-      setOfficialMediaCredits(
-        Array.isArray(officialMediaRes) ? officialMediaRes : []
-      );
       setForgeMarks(forgeMarksRes && !forgeMarksRes.missing ? forgeMarksRes : null);
 
       // Badges: owner soft-sync then load collection
@@ -366,6 +332,18 @@ const PublicProfile = () => {
       mounted = false;
     };
   }, [username]);
+
+  // /u/name#contributions (All Contributors links here): scroll once loaded
+  useEffect(() => {
+    if (loading || !profile) return;
+    if (hash !== `#${CONTRIBUTIONS_ANCHOR}`) return;
+    const timer = window.setTimeout(() => {
+      document
+        .getElementById(CONTRIBUTIONS_ANCHOR)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [loading, profile, hash]);
 
   const copyDiscord = async () => {
     if (!profile?.discord) return;
@@ -633,10 +611,29 @@ const PublicProfile = () => {
                     </span>
                   )}
                 </div>
-                {memberSince && (
-                  <p className="text-xs text-text-muted font-mono inline-flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-neon-purple" />
-                    Member since {memberSince}
+                {(memberSince || contributionTotal != null) && (
+                  <p className="text-xs text-text-muted font-mono inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {memberSince && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-neon-purple" />
+                        Member since {memberSince}
+                      </span>
+                    )}
+                    {contributionTotal != null && (
+                      <a
+                        href={`#${CONTRIBUTIONS_ANCHOR}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          document
+                            .getElementById(CONTRIBUTIONS_ANCHOR)
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }}
+                        className="inline-flex items-center gap-1.5 text-neon-cyan hover:underline"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {formatContributionCount(contributionTotal)}
+                      </a>
+                    )}
                   </p>
                 )}
               </div>
@@ -1006,53 +1003,10 @@ const PublicProfile = () => {
 
           {/* Right column */}
           <div className="space-y-6 min-w-0">
-            <Card className="bg-cyber-card border border-cyber-border border-l-2 border-l-neon-purple/50">
-              <SectionLabel tone="purple">COMPLETED TASKS</SectionLabel>
-              {completedTasks.length === 0 ? (
-                <p className="text-text-muted text-sm">
-                  No credits yet.
-                </p>
-              ) : (
-                <ul className={scrollCardBody}>
-                  {completedTasks.map((t) => (
-                    <li key={`${t.kind || 'task'}-${t.id}`} className="py-2.5 first:pt-0">
-                      <div className="flex items-start gap-2 min-w-0">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-neon-purple shrink-0 mt-0.5" />
-                        <div className="min-w-0">
-                          <div className="text-sm text-white truncate">
-                            {t.title}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2 mt-0.5">
-                            {t.projectTitle && (
-                              <span className="text-[11px] font-mono text-text-muted">
-                                {t.projectSlug ? (
-                                  <Link
-                                    to={`/projects/${t.projectSlug}`}
-                                    className="hover:text-neon-cyan"
-                                  >
-                                    {t.projectTitle}
-                                  </Link>
-                                ) : (
-                                  t.projectTitle
-                                )}
-                              </span>
-                            )}
-                            {t.kind === 'staff' && (
-                              <Badge
-                                variant="default"
-                                className="!normal-case text-[10px]"
-                              >
-                                {STAFF_CREDIT_SOURCE_LABEL}
-                              </Badge>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
+            <ProfileContributions
+              userId={profile.id}
+              total={contributionTotal}
+            />
 
             {activeClaims.length > 0 && (
               <Card className="bg-cyber-card border border-cyber-border border-l-2 border-l-neon-magenta/50">
@@ -1197,63 +1151,6 @@ const PublicProfile = () => {
                 </ul>
               </Card>
             )}
-
-            {officialMediaCredits.length > 0 && (
-              <Card className="bg-cyber-card border border-cyber-border border-l-2 border-l-neon-cyan/50">
-                <SectionLabel tone="cyan">OFFICIAL MEDIA</SectionLabel>
-                <ul className={scrollCardBody}>
-                  {officialMediaCredits.map((row) => {
-                    const title =
-                      row.projectTitleSnapshot ||
-                      row.roleLabel ||
-                      'Official Media';
-                    return (
-                      <li key={row.id} className="py-2.5 first:pt-0">
-                        <Link
-                          to="/media"
-                          className="flex items-start gap-2 min-w-0 group"
-                        >
-                          <Film className="w-3.5 h-3.5 text-neon-cyan shrink-0 mt-0.5" />
-                          <div className="min-w-0">
-                            <div className="text-sm text-white group-hover:text-neon-cyan transition-colors truncate">
-                              {title}
-                            </div>
-                            <div className="text-[11px] font-mono text-text-muted mt-0.5">
-                              {row.subcategory || 'Video'} · public credit
-                            </div>
-                          </div>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </Card>
-            )}
-
-            <Card className="bg-cyber-card border border-cyber-border border-l-2 border-l-neon-cyan/50">
-              <SectionLabel tone="cyan">SHARED IDEAS</SectionLabel>
-              {recentIdeas.length === 0 ? (
-                <p className="text-text-muted text-sm">No public ideas yet.</p>
-              ) : (
-                <ul className={scrollCardBody}>
-                  {recentIdeas.map((idea) => (
-                    <li key={idea.id}>
-                      <Link
-                        to={`/ideas/${idea.id}`}
-                        className="flex justify-between gap-3 py-2.5 text-sm group first:pt-0"
-                      >
-                        <span className="text-white group-hover:text-neon-cyan transition-colors truncate">
-                          {idea.title}
-                        </span>
-                        <span className="text-xs font-mono text-neon-cyan/80 shrink-0">
-                          {idea.votes ?? 0} votes
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
 
             {/* Badges collection — fixed height, scroll list (below shared ideas) */}
             {(earnedBadges.length > 0 || isOwn) && (
