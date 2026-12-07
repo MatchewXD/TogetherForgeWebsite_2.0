@@ -17,7 +17,6 @@ import {
   Image as ImageIcon,
   FileText,
   Send,
-  Shield,
   Flame,
   Loader2,
 } from 'lucide-react';
@@ -56,6 +55,7 @@ import CommunityAwardStrip from '../components/awards/CommunityAwardStrip';
 import PlaceCommunityAward from '../components/awards/PlaceCommunityAward';
 import AwardNotesSection from '../components/awards/AwardNotesSection';
 import { listForgeAwardsForTargets } from '../services/forgeMarksService';
+import StaffToolsButton from '../components/ui/StaffToolsButton';
 
 const TYPE_ICONS = {
   video: Film,
@@ -697,15 +697,12 @@ const CommunityShowcase = () => {
               <h1 className="section-header dashboard-page-title !mb-0 !text-3xl sm:!text-4xl !font-bold !tracking-tight !normal-case">
                 Community Showcase
               </h1>
-              {isModerator && (
-                <Link
-                  to="/showcase/moderate"
-                  className={`inline-flex items-center gap-1.5 text-xs font-mono tracking-widest text-neon-cyan hover:text-white rounded pb-1 ${focusRing}`}
-                >
-                  <Shield className="w-3 h-3" />
-                  Moderate queue
-                </Link>
-              )}
+              <StaffToolsButton
+                visible={isModerator}
+                to="/showcase/moderate"
+                label="Moderate queue"
+                className="mb-1"
+              />
             </div>
             <p className="text-base sm:text-lg text-text-secondary leading-relaxed max-w-2xl">
               Community made videos, streams, clips, art and posts related to

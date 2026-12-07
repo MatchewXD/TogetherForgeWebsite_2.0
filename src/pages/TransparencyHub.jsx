@@ -27,6 +27,7 @@ import { listPublicStudioExpenses } from '../services/studioExpensesService';
 import DecisionLogsManager from '../components/transparency/DecisionLogsManager';
 import StudioExpensesManager from '../components/transparency/StudioExpensesManager';
 import useStaffRole from '../hooks/useStaffRole';
+import StaffToolsButton from '../components/ui/StaffToolsButton';
 
 const TRANSPARENCY_BANNER_SRC = '/images/Transparency_Page.webp';
 
@@ -93,6 +94,7 @@ const TransparencyHub = () => {
   const [financeLoading, setFinanceLoading] = useState(true);
   const [decisionLogs, setDecisionLogs] = useState([]);
   const { isStaff, userId, loading: staffLoading } = useStaffRole();
+  const showStaffTools = !staffLoading && isStaff;
 
   const loadDecisionLogs = useCallback(async () => {
     try {
@@ -270,7 +272,17 @@ const TransparencyHub = () => {
         </section>
 
         <section id="financials" aria-labelledby="financials-heading">
-          <div className="mb-4 flex justify-end">
+          <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+            <StaffToolsButton
+              visible={showStaffTools}
+              label="Published expenses"
+              title="Publish studio expenses"
+            >
+              <StudioExpensesManager
+                userId={userId}
+                onChanged={loadStudioExpenses}
+              />
+            </StaffToolsButton>
             <Button
               variant="secondary"
               size="sm"
@@ -296,15 +308,6 @@ const TransparencyHub = () => {
             </p>
           </div>
 
-          {!staffLoading && isStaff ? (
-            <div className="mb-6">
-              <StudioExpensesManager
-                userId={userId}
-                onChanged={loadStudioExpenses}
-              />
-            </div>
-          ) : null}
-
           <FinanceDashboard
             summary={supportSummary}
             recentItems={recentSupport}
@@ -326,13 +329,15 @@ const TransparencyHub = () => {
             <p className="text-text-secondary mt-2 text-sm sm:text-base">
               Lightweight public notes on process and policy. Not legal filings.
             </p>
-          </div>
-
-          {!staffLoading && isStaff ? (
-            <div className="mb-6">
+            <StaffToolsButton
+              visible={showStaffTools}
+              label="Decision logs"
+              title="Manage decision logs"
+              className="mt-3"
+            >
               <DecisionLogsManager userId={userId} onChanged={loadDecisionLogs} />
-            </div>
-          ) : null}
+            </StaffToolsButton>
+          </div>
 
           <div className="tf-decision-log-scroll border-y border-cyber-border">
             <ul className="divide-y divide-cyber-border">

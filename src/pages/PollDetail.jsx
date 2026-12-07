@@ -18,6 +18,7 @@ import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Buttons';
 import LoadingScreen from '../components/ui/LoadingScreen';
 import PollVotePanel from '../components/polls/PollVotePanel';
+import StaffToolsButton from '../components/ui/StaffToolsButton';
 
 export default function PollDetail() {
   const { pollId } = useParams();
@@ -156,10 +157,12 @@ export default function PollDetail() {
           </p>
         ) : null}
         {isStaff ? (
-          <p className="text-sm mb-4">
-            <Link to={pollManagePath(poll.id)} className="text-neon-cyan">
-              Manage
-            </Link>
+          <p className="mb-4">
+            <StaffToolsButton
+              visible={isStaff}
+              to={pollManagePath(poll.id)}
+              label="Manage poll"
+            />
           </p>
         ) : null}
 

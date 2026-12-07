@@ -23,6 +23,7 @@ import {
   runwayGoalTicks,
   runwayMoneyStack,
 } from '../../constants/runway';
+import StaffToolsButton from './StaffToolsButton';
 
 const PREVIEW_STORAGE_KEY = 'tf_runway_preview';
 
@@ -141,7 +142,9 @@ function RunwayPreviewPanel({ preview, onChange }) {
         >
           {preview.on ? 'Preview on' : 'Preview'}
         </button>
-        <p className="text-[10px] text-text-muted">Only staff see this option</p>
+        <p className="text-[10px] text-text-muted">
+          Changes the numbers on this page for you only, to check how it looks.
+        </p>
       </div>
       {preview.on ? (
         <div className="mt-2">
@@ -398,9 +401,14 @@ const RunwayTransparency = ({
           )}
         </div>
 
-        {showPreviewPanel ? (
+        <StaffToolsButton
+          visible={showPreviewPanel}
+          label={preview.on ? 'Preview on' : 'Preview numbers'}
+          title="Preview Runway numbers"
+          className="mb-4"
+        >
           <RunwayPreviewPanel preview={preview} onChange={onPreviewChange} />
-        ) : null}
+        </StaffToolsButton>
 
         <RaisedAndCoverage {...raised} />
 

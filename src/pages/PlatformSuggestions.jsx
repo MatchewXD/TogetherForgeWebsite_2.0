@@ -10,7 +10,6 @@ import {
   Loader2,
   RefreshCw,
   CheckCircle2,
-  Shield,
 } from 'lucide-react';
 
 import { supabase } from '../lib/supabase';
@@ -23,6 +22,7 @@ import useIsModerator from '../hooks/useIsModerator';
 import platformSuggestionsService from '../services/platformSuggestionsService';
 import { SUGGESTION_CATEGORIES } from '../constants/platformSuggestions';
 import { pingUserNotices } from '../utils/userNotices';
+import StaffToolsButton from '../components/ui/StaffToolsButton';
 
 const fieldLabel =
   'block text-sm font-mono tracking-widest text-neon-cyan mb-2';
@@ -145,15 +145,12 @@ const PlatformSuggestions = () => {
             Non-game related Ideas for Together Forge. Payments, Task Board,
             Auth, and more.
           </p>
-          {isModerator && (
-            <Link
-              to="/moderator?tab=suggestions"
-              className="inline-flex items-center gap-1.5 mt-4 text-xs font-mono tracking-widest text-neon-cyan hover:text-white"
-            >
-              <Shield className="w-3.5 h-3.5" />
-              Moderate suggestions
-            </Link>
-          )}
+          <StaffToolsButton
+            visible={isModerator}
+            to="/moderator?tab=suggestions"
+            label="Moderate suggestions"
+            className="mt-4"
+          />
         </div>
       </div>
 

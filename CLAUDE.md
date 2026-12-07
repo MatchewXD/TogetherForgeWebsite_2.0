@@ -194,6 +194,12 @@ schema snapshot and is out of date; trust `supabase/sql` instead.
 - Images: ship only the `.webp` in `public/images/`; keep the PNG master under `art/masters/images/`
   (same sub-path) so it is not deployed.
 - User-facing copy is plain, calm and specific.
+- Staff tools never render inline on public pages. Staff see pages exactly as visitors do and reach
+  tools through a clearly labelled staff-only button (StaffToolsButton) or a Moderator dashboard tab.
+  `components/ui/StaffToolsButton.jsx` renders nothing unless `visible` is true (fails closed) and
+  either opens a staff-only drawer (children), links to a tool page (`to`) or runs an action
+  (`onClick`, e.g. opening an existing form modal). The project task board's own staff review
+  flows (`StaffToolsBar`) are the exception.
 - Commit messages: a short imperative sentence (e.g. "Hide completed tasks on the Task Map by
   default"), no type prefixes.
 

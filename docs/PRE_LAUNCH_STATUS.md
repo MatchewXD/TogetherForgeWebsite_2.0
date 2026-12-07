@@ -62,14 +62,20 @@ supabase db query --linked -f supabase/sql/supabase_launch_traffic_indexes.sql
 supabase db query --linked -f supabase/sql/supabase_contact_messages.sql
 supabase functions deploy submit-contact-message --no-verify-jwt --project-ref qoriotympchrtxhjcfux
 # optional: supabase secrets set CONTACT_FROM_EMAIL=... --project-ref qoriotympchrtxhjcfux
+# 6. Transparency published expenses (table + RLS; needs is_staff(), already live). Without it
+#    the Financial dashboard's spending list stays empty and the staff "Published expenses"
+#    tool can't save. Place in the full apply order: supabase/sql/README.md step 43d.
+supabase db query --linked -f supabase/sql/supabase_studio_published_expenses.sql
 ```
 
-Then on staging (`npm run dev:staging`): send a Contact message and see it in `/moderator?tab=contact`
+Then on staging (`npm run dev:staging`): as staff, open `/transparency` → "Staff · Published
+expenses", add and archive a test expense (it shows in the Financial dashboard while published);
+send a Contact message and see it in `/moderator?tab=contact`
 and the contact@ inbox; check Ideas votes / Trending, comment likes, showcase likes, Founders
 Thoughts likes, Open Questions supports. Each SQL file ends with verify queries.
 
 - [ ] Staging Decision Log row "Studio support builds projects, not founder pay" still has the old
-      "family" wording: edit it on `/transparency` as staff (Decision Logs manager). The seed SQL
+      "family" wording: edit it on `/transparency` as staff ("Staff · Decision logs" button). The seed SQL
       won't update it (it only seeds an empty table).
 
 **Production** (state unknown, see below), same order:
@@ -79,13 +85,14 @@ supabase link --project-ref lbstantgrrrupzeasndg
 # Only if not applied yet (origin/main already has the site code they need):
 supabase db query --linked -f supabase/sql/supabase_claims_activity_lockdown.sql
 supabase db query --linked -f supabase/sql/supabase_security_audit_fixes.sql
-# Then the same five steps as staging:
+# Then the same six steps as staging:
 supabase db query --linked -f supabase/sql/supabase_founders_thoughts.sql
 supabase db query --linked -f supabase/sql/supabase_votes_likes_lockdown.sql
 supabase db query --linked -f supabase/sql/supabase_ideas_trending.sql
 supabase db query --linked -f supabase/sql/supabase_launch_traffic_indexes.sql
 supabase db query --linked -f supabase/sql/supabase_contact_messages.sql
 supabase functions deploy submit-contact-message --no-verify-jwt --project-ref lbstantgrrrupzeasndg
+supabase db query --linked -f supabase/sql/supabase_studio_published_expenses.sql
 ```
 
 **Only now** push `main` (this is the site deploy). Then fix the production Decision Log row the

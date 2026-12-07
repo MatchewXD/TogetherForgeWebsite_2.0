@@ -19,6 +19,7 @@ import BannerImage from '../components/ui/BannerImage';
 import { useIsModerator } from '../hooks/useIsModerator';
 import { phaseImageSrc, phaseImageAlt } from '../utils/phaseImages';
 import { SHOW_RELEASED_GAMES } from '../constants/featureFlags';
+import StaffToolsButton from '../components/ui/StaffToolsButton';
 
 /** Phase cards: keep existing destination routes. */
 const PHASES = [
@@ -107,14 +108,12 @@ const Projects = () => {
                   Projects
                 </h1>
               </div>
-              {isModerator && (
-                <Link
-                  to="/projects/edit"
-                  className="shrink-0 text-xs font-mono tracking-widest px-3 py-1.5 rounded-full border border-neon-cyan text-neon-cyan hover:bg-neon-cyan/10 transition-colors bg-cyber-bg/90 sm:mt-6 [text-shadow:none]"
-                >
-                  Edit Page
-                </Link>
-              )}
+              <StaffToolsButton
+                visible={isModerator}
+                to="/projects/edit"
+                label="Edit page"
+                className="shrink-0 bg-cyber-bg/90 sm:mt-6"
+              />
             </div>
             <p className="text-base sm:text-lg text-white/85 leading-relaxed max-w-3xl">
               Together Forge has three major phases on the path to becoming the

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../services/donationsService', () => ({
@@ -20,8 +20,17 @@ vi.mock('../services/studioExpensesService', () => ({
   listPublicStudioExpenses: vi.fn(async () => ({ items: [] })),
   sumStudioExpenses: () => ({ totalCents: 0, byCategory: {} }),
 }));
+const staffRole = vi.hoisted(() => ({
+  current: { isStaff: false, userId: null, loading: false },
+}));
 vi.mock('../hooks/useStaffRole', () => ({
-  default: () => ({ isStaff: false, userId: null, loading: false }),
+  default: () => staffRole.current,
+}));
+vi.mock('../components/transparency/StudioExpensesManager', () => ({
+  default: () => <div>Studio expenses manager</div>,
+}));
+vi.mock('../components/transparency/DecisionLogsManager', () => ({
+  default: () => <div>Decision logs manager</div>,
 }));
 vi.mock('../components/ui/BannerImage', () => ({ default: () => null }));
 
@@ -63,5 +72,38 @@ describe('TransparencyHub round 1', () => {
     await screen.findByText('Community support');
     expect(screen.queryByText(/Reinvestment reports/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/July 2026/)).not.toBeInTheDocument();
+  });
+});
+
+describe('TransparencyHub staff tools', () => {
+  it('shows visitors no staff tools or staff buttons', async () => {
+    staffRole.current = { isStaff: false, userId: null, loading: false };
+    renderPage();
+    await screen.findByText('Community support');
+    expect(screen.queryByText(/Staff ·/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Studio expenses manager')).not.toBeInTheDocument();
+    expect(screen.queryByText('Decision logs manager')).not.toBeInTheDocument();
+  });
+
+  it('keeps staff tools off the page and opens them from staff-only buttons', async () => {
+    staffRole.current = { isStaff: true, userId: 'staff-1', loading: false };
+    renderPage();
+    await screen.findByText('Community support');
+    expect(screen.queryByText('Studio expenses manager')).not.toBeInTheDocument();
+    expect(screen.queryByText('Decision logs manager')).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Staff · Published expenses/ })
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Publish studio expenses' })
+    ).toHaveTextContent('Studio expenses manager');
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    fireEvent.click(screen.getByRole('button', { name: /Staff · Decision logs/ }));
+    expect(
+      screen.getByRole('dialog', { name: 'Manage decision logs' })
+    ).toHaveTextContent('Decision logs manager');
+    staffRole.current = { isStaff: false, userId: null, loading: false };
   });
 });

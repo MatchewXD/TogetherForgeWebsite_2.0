@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Loader2, Pencil, Trash2 } from 'lucide-react';
 
 import Badge from '../ui/Badge';
 import Button from '../ui/Buttons';
@@ -22,6 +22,7 @@ import {
   fieldLabel,
   formatDate,
 } from '../questions/questionStyles';
+import StaffToolsButton from '../ui/StaffToolsButton';
 
 function categoryVariant(category) {
   if (category === 'Devlog') return 'neon';
@@ -255,19 +256,16 @@ export default function ProjectUpdatesSection({
             community can see what actually shipped.
           </p>
         </div>
-        {isStaff && projectId ? (
-          <Button
-            className="gap-2 self-start sm:self-auto"
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-            disabled={busy}
-          >
-            <Plus className="w-4 h-4" />
-            Add update
-          </Button>
-        ) : null}
+        <StaffToolsButton
+          visible={Boolean(isStaff && projectId)}
+          label="Add update"
+          className="self-start sm:self-auto"
+          onClick={() => {
+            setEditing(null);
+            setFormOpen(true);
+          }}
+          disabled={busy}
+        />
       </div>
 
       {toast ? (
@@ -298,7 +296,7 @@ export default function ProjectUpdatesSection({
           <p className="text-sm text-text-secondary leading-relaxed">
             No updates yet.
             {isStaff
-              ? ' Use “Add update” to post a Devlog or announcement.'
+              ? ' Use “Staff · Add update” to post a Devlog or announcement.'
               : ' Staff will post Devlogs and announcements here.'}
           </p>
         </Card>

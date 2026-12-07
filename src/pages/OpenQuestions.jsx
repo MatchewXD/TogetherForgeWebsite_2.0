@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { MessageCircleQuestion, Plus, Search, X } from 'lucide-react';
+import { MessageCircleQuestion, Search, X } from 'lucide-react';
 
 import { supabase } from '../lib/supabase';
 import {
@@ -19,12 +19,12 @@ import {
 } from '../services/openQuestionsService';
 import { useStaffRole } from '../hooks/useStaffRole';
 import Badge from '../components/ui/Badge';
-import Button from '../components/ui/Buttons';
 import Card from '../components/ui/Card';
 import LoadingScreen from '../components/ui/LoadingScreen';
 import AskQuestionModal from '../components/questions/AskQuestionModal';
 import QuestionCard from '../components/questions/QuestionCard';
 import { controlClass } from '../components/questions/questionStyles';
+import StaffToolsButton from '../components/ui/StaffToolsButton';
 
 export default function OpenQuestions() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -217,11 +217,12 @@ export default function OpenQuestions() {
               idea, the same way you would on Ideas. Votes inform staff.
             </p>
             {isStaff ? (
-              <div className="mt-8 flex justify-center">
-                <Button className="gap-2" onClick={() => setFormOpen(true)}>
-                  <Plus className="w-4 h-4" />
-                  Ask a question
-                </Button>
+              <div className="mt-6 flex justify-center">
+                <StaffToolsButton
+                  visible={isStaff}
+                  label="Ask a question"
+                  onClick={() => setFormOpen(true)}
+                />
               </div>
             ) : null}
           </div>
