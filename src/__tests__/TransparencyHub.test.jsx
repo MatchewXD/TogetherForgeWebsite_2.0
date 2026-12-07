@@ -9,6 +9,7 @@ vi.mock('../services/donationsService', () => ({
     source: 'empty',
   })),
   getPublicRecentDonations: vi.fn(async () => ({ items: [], source: 'empty' })),
+  getPublicMonthlySupport: vi.fn(async () => null),
   getPublicStudioSupporterCount: vi.fn(async () => null),
   formatTimeAgo: () => 'just now',
   formatUsdFromCents: (c) => `$${c / 100}`,

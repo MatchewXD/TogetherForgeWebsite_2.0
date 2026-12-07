@@ -72,7 +72,7 @@ export const privacySections = [
     list: [
       'Username and public profile details you choose to show.',
       'Ideas, Open Question answers, Showcase entries, and contribution credits that the Platform is designed to show publicly.',
-      'Certain donation acknowledgments (name or “Anonymous” according to the choice you make).',
+      'Certain donation acknowledgments, according to the choice you make: your name and the amount if you choose named credit, or “Anonymous” with no amount.',
     ],
   },
   {

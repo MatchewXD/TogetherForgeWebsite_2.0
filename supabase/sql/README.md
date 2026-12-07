@@ -115,6 +115,7 @@ Run **top to bottom**. Skip the “skip / optional” section unless you need th
 40b. `supabase_kofi_runway.sql` — Ko-fi personal runway payments + coverage settings  
 40c. `supabase_kofi_runway_stack.sql` — runway totals from Ko-fi ledger only; optional PayPal net  
 40d. `supabase_public_supporter_count.sql` — unique studio supporter count for Transparency  
+40e. `supabase_recent_donations_amount_privacy.sql` — recent feed hides anonymous (and pre-wording named) amounts; monthly totals RPC for Transparency (after 40b and `supabase_fund_contributors_live_profiles.sql`)  
 41. `supabase_billing_account.sql` — My Plan / Billing RPCs + own-row RLS  
 42. `supabase_subscription_renewal_credit.sql` — subscription credit identity columns  
 43. `supabase_donation_project_attribution.sql` — attach studio donations to active project  

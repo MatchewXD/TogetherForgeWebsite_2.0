@@ -24,6 +24,7 @@ import {
   getPublicSupportSummary,
   getPublicStudioSupporterCount,
   getPublicRecentDonations,
+  getPublicMonthlySupport,
   getPublicFundContributors,
   hydrateContributorProfiles,
   uniqueContributorsFromLocal,
@@ -141,6 +142,94 @@ describe('donationsService.getPublicSupportSummary', () => {
     expect(recent.items[1].username).toBe('forge_dev');
     expect(recent.items[1].avatarUrl).toBe('https://example.com/a.png');
     expect(recent.items[1].label).toBe('forge_dev');
+    // Anonymous gifts never carry an amount; named ones do.
+    expect(recent.items[0].amountCents).toBeNull();
+    expect(recent.items[1].amountCents).toBe(1500);
+  });
+
+  it('keeps anonymous rows when the RPC already hides their amount', async () => {
+    rpc.mockResolvedValue({
+      data: [
+        {
+          amount_cents: null,
+          created_at: new Date().toISOString(),
+          is_recurring: false,
+          is_anonymous: true,
+        },
+      ],
+      error: null,
+    });
+    const recent = await getPublicRecentDonations(10);
+    expect(recent.items).toHaveLength(1);
+    expect(recent.items[0].isAnonymous).toBe(true);
+    expect(recent.items[0].amountCents).toBeNull();
+  });
+
+  it('hides the amount of named gifts made before the name-and-amount wording', async () => {
+    rpc.mockResolvedValue({
+      data: [
+        {
+          amount_cents: 5000,
+          created_at: '2026-08-10T12:00:00Z',
+          is_recurring: false,
+          is_anonymous: false,
+          username: 'early_fan',
+          display_name: 'early_fan',
+        },
+      ],
+      error: null,
+    });
+    const recent = await getPublicRecentDonations(10);
+    expect(recent.items).toHaveLength(1);
+    expect(recent.items[0].username).toBe('early_fan');
+    expect(recent.items[0].amountCents).toBeNull();
+  });
+
+  it('drops the amount of anonymous gifts recorded on this device', async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    localStorage.setItem(
+      'tf_donations',
+      JSON.stringify([
+        { amountCents: 2500, timestamp: new Date().toISOString(), isAnonymous: true },
+        {
+          amountCents: 1000,
+          timestamp: new Date().toISOString(),
+          isAnonymous: false,
+          username: 'me_named',
+        },
+      ])
+    );
+    const recent = await getPublicRecentDonations(10);
+    expect(recent.source).toBe('local');
+    expect(recent.items[0].amountCents).toBeNull();
+    expect(recent.items[1].amountCents).toBe(1000);
+  });
+});
+
+describe('getPublicMonthlySupport', () => {
+  beforeEach(() => {
+    rpc.mockReset();
+  });
+
+  it('returns monthly totals in dollars, oldest first', async () => {
+    rpc.mockResolvedValue({
+      data: [
+        { month: '2026-11', amount_cents: 4500 },
+        { month: '2026-10', amount_cents: 1000 },
+      ],
+      error: null,
+    });
+    const values = await getPublicMonthlySupport({ months: 99 });
+    expect(rpc).toHaveBeenCalledWith('get_public_monthly_support', {
+      p_fund_type: 'studio',
+      p_months: 12,
+    });
+    expect(values).toEqual([10, 45]);
+  });
+
+  it('returns null when the RPC is not deployed', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'missing' } });
+    expect(await getPublicMonthlySupport()).toBeNull();
   });
 });
 

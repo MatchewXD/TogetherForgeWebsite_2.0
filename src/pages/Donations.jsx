@@ -812,6 +812,8 @@ const SupportPage = () => {
           source={recentSource}
           title="Recent contributions"
           emptyBody="Your studio support can be the first on this list."
+          showAmounts
+          creditNote="Named supporters chose public credit, so their name and amount show here. Private gifts show as Anonymous, without an amount."
         />
 
         <FundContributorsCard fundType="studio" />

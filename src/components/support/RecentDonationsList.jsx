@@ -1,6 +1,7 @@
 /**
  * Recent support feed for Studio Support and Runway Support.
- * Username, avatar, time — no individual amounts.
+ * Username, avatar, time. With `showAmounts`, named supporters also show
+ * their amount (anonymous gifts never do; see canShowDonationAmount).
  */
 
 import { Link } from 'react-router-dom';
@@ -9,11 +10,13 @@ import Card from '../ui/Card';
 import UserAvatar from '../ui/UserAvatar';
 import BadgeIcon from '../badges/BadgeIcon';
 import { formatTimeAgo } from '../../services/donationsService';
+import { supporterAmountLabel } from '../../constants/donationAmounts';
 import { publicProfilePath } from '../../utils/profileLinks';
 
-function SupporterCard({ item, index }) {
+function SupporterCard({ item, index, showAmounts = false }) {
   const name = item.label || item.username || 'Anonymous Supporter';
   const isAnon = item.isAnonymous || !item.username;
+  const amountLabel = showAmounts ? supporterAmountLabel(item) : null;
   const profilePath =
     !isAnon && item.username ? publicProfilePath(item.username) : null;
 
@@ -73,6 +76,11 @@ function SupporterCard({ item, index }) {
               <BadgeIcon badgeKey={item.pinnedBadgeKey} size="xs" />
             ) : null}
           </div>
+          {amountLabel ? (
+            <p className="text-xs sm:text-sm font-semibold tabular-nums text-neon-cyan leading-none">
+              {amountLabel}
+            </p>
+          ) : null}
           <p className="text-[11px] font-mono text-text-muted tracking-wide flex items-center justify-center gap-1.5 min-w-0 w-full">
             {item.isRecurring ? (
               <span className="shrink-0 text-[9px] font-mono tracking-widest uppercase text-neon-purple">
@@ -96,6 +104,7 @@ const RecentDonationsList = ({
   emptyTitle = 'No public support yet',
   emptyBody = 'Your contribution can be the first on this list. Start small. Every dollar helps ship real work.',
   showCreditNote = true,
+  showAmounts = false,
   creditNote = 'Named supporters opted in to public credit. Private gifts show as Anonymous.',
   className = '',
 }) => {
@@ -144,6 +153,7 @@ const RecentDonationsList = ({
                   key={`${item.createdAt}-${i}`}
                   item={item}
                   index={i}
+                  showAmounts={showAmounts}
                 />
               ))}
             </ul>

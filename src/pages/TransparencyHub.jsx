@@ -20,6 +20,7 @@ import FinanceDashboard from '../components/transparency/FinanceDashboard';
 import {
   getPublicSupportSummary,
   getPublicRecentDonations,
+  getPublicMonthlySupport,
   getPublicStudioSupporterCount,
 } from '../services/donationsService';
 import { listPublicDecisionLogs } from '../services/decisionLogsService';
@@ -89,6 +90,7 @@ const TransparencyHub = () => {
     lastPaymentAt: null,
   });
   const [recentSupport, setRecentSupport] = useState([]);
+  const [monthlyInflow, setMonthlyInflow] = useState(null);
   const [supporterCount, setSupporterCount] = useState(null);
   const [studioExpenses, setStudioExpenses] = useState([]);
   const [financeLoading, setFinanceLoading] = useState(true);
@@ -119,12 +121,14 @@ const TransparencyHub = () => {
     (async () => {
       setFinanceLoading(true);
       try {
-        const [summary, recent, expenseList, peopleCount] = await Promise.all([
-          getPublicSupportSummary(),
-          getPublicRecentDonations(20),
-          listPublicStudioExpenses(),
-          getPublicStudioSupporterCount(),
-        ]);
+        const [summary, recent, expenseList, peopleCount, monthly] =
+          await Promise.all([
+            getPublicSupportSummary(),
+            getPublicRecentDonations(20),
+            listPublicStudioExpenses(),
+            getPublicStudioSupporterCount(),
+            getPublicMonthlySupport({ fundType: 'studio', months: 6 }),
+          ]);
         if (!mounted) return;
         setSupportSummary(
           summary && typeof summary === 'object'
@@ -136,6 +140,7 @@ const TransparencyHub = () => {
               }
         );
         setRecentSupport(Array.isArray(recent?.items) ? recent.items : []);
+        setMonthlyInflow(Array.isArray(monthly) ? monthly : null);
         setSupporterCount(
           summary?.source === 'supabase' && Number.isFinite(peopleCount)
             ? peopleCount
@@ -311,6 +316,7 @@ const TransparencyHub = () => {
           <FinanceDashboard
             summary={supportSummary}
             recentItems={recentSupport}
+            monthlyInflow={monthlyInflow}
             expenses={studioExpenses}
             supporterCount={supporterCount}
             loading={financeLoading}
