@@ -9,7 +9,9 @@ import {
   CONTRIBUTIONS_PAGE_SIZE,
   CONTRIBUTIONS_MAX_PAGE_SIZE,
   classifyMemorialCredit,
+  ideaIdFromSourceKey,
   isContributionKind,
+  isPublicIdeaStatus,
 } from '../constants/contributions';
 
 /** Max ids per `in()` filter so the request URL stays short. */
@@ -62,8 +64,8 @@ export function mapMemorialFallbackRow(row) {
     title = 'Idea';
     projectTitle = 'Ideas';
     projectSlug = null;
-    const id = sourceKey.slice('idea:'.length);
-    linkPath = /^\d+$/.test(id) ? `/ideas/${id}` : null;
+    const id = ideaIdFromSourceKey(sourceKey);
+    linkPath = id ? `/ideas/${id}` : null;
   } else if (kind === 'showcase') {
     title = 'Community Showcase post';
     projectTitle = 'Community Showcase';
@@ -86,6 +88,33 @@ export function mapMemorialFallbackRow(row) {
   };
 }
 
+/**
+ * Ids (as strings) of the given ideas that are published, i.e. readable and
+ * not a draft (Forge #535). The fallback reads the ledger directly, so it must
+ * not show a draft's link or count it. An idea this query cannot see is
+ * dropped too: for a visitor that may be someone else's draft. Fails closed.
+ */
+async function publishedIdeaIds(ids) {
+  const published = new Set();
+  if (!ids.length) return published;
+  const { data, error } = await supabase
+    .from('ideas')
+    .select('id, status')
+    .in('id', ids);
+  if (error) {
+    if (!isMissingDbObject(error)) {
+      console.warn('[contributions] fallback ideas', error.message || error);
+    }
+    return published;
+  }
+  for (const row of data || []) {
+    if (row?.id != null && isPublicIdeaStatus(row.status)) {
+      published.add(String(row.id));
+    }
+  }
+  return published;
+}
+
 async function listFromMemorialFallback(userId, { kind, limit, offset }) {
   const { data, error } = await supabase
     .from('project_contributions')
@@ -104,7 +133,19 @@ async function listFromMemorialFallback(userId, { kind, limit, offset }) {
     }
     return { items: [], hasMore: false };
   }
-  const rows = (data || []).map(mapMemorialFallbackRow).filter(Boolean);
+  const mapped = (data || []).map(mapMemorialFallbackRow).filter(Boolean);
+  const ideaIds = [
+    ...new Set(
+      mapped
+        .filter((r) => r.kind === 'idea')
+        .map((r) => ideaIdFromSourceKey(r.key))
+        .filter(Boolean)
+    ),
+  ];
+  const published = await publishedIdeaIds(ideaIds);
+  const rows = mapped.filter(
+    (r) => r.kind !== 'idea' || published.has(ideaIdFromSourceKey(r.key))
+  );
   const filtered = kind ? rows.filter((r) => r.kind === kind) : rows;
   return {
     items: filtered.slice(0, limit),

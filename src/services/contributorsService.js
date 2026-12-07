@@ -1324,12 +1324,14 @@ export async function listAllContributorsGrouped() {
 
   // Public idea authors → Ideas & Feedback (+ memorial persist when possible)
   try {
-    const { ideasService } = await import('./ideasService');
+    const { ideasService, isDraftIdea } = await import('./ideasService');
     const listing = await ideasService.getIdeasListing();
     const ideas = Array.isArray(listing)
       ? listing
       : listing?.ideas || [];
     for (const idea of ideas) {
+      // getIdeasListing already drops drafts; never credit one (Forge #535).
+      if (isDraftIdea(idea)) continue;
       const creator = idea.creator || idea.profiles || null;
       const userId = idea.user_id || idea.userId || creator?.id || null;
       const username = creator?.username || idea.username || null;

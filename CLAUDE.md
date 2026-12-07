@@ -240,6 +240,8 @@ schema snapshot and is out of date; trust `supabase/sql` instead.
   stored `profile_contribution_counts`, kept current by triggers (`supabase_contribution_counts.sql`).
   What counts lives in `src/constants/contributions.js` and `contribution_items()`; change both
   together (`contributions.test.js` checks they match). Never count contributions per page view.
+  Draft ideas are private: they never appear in the list, the total or /contributors/all (same
+  `lower(coalesce(status, '')) <> 'draft'` test as the ideas read policy).
 - **Home stats:** `get_public_community_stats` reads a one-row cache refreshed every minute by
   pg_cron (`supabase_launch_spike.sql`); the client also keeps it 60 s per tab.
 - **Project ideas:** `getIdeasForProject` falls back to the newest `PROJECT_IDEAS_FALLBACK_LIMIT`

@@ -92,7 +92,8 @@ describe('listPublicContributions', () => {
       ],
       error: null,
     });
-    mocks.from.mockReturnValue(q);
+    const ideas = query({ data: [{ id: 7, status: 'Proposed' }], error: null });
+    mocks.from.mockImplementation((table) => (table === 'ideas' ? ideas : q));
     const page = await listPublicContributions('u1');
     expect(mocks.from).toHaveBeenCalledWith('project_contributions');
     expect(q.neq).toHaveBeenCalledWith('category', 'donations');
@@ -100,6 +101,50 @@ describe('listPublicContributions', () => {
     expect(page.items.map((i) => i.kind)).toEqual(['idea', 'task']);
     expect(page.items[0].linkPath).toBe('/ideas/7');
     expect(page.items[1].projectSlug).toBe('tether');
+  });
+
+  it('never shows a draft idea in the fallback (Forge #535)', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'PGRST202', message: 'Could not find the function' },
+    });
+    const q = query({
+      data: [
+        { id: 'a', category: 'community', subcategory: 'Feedback', source_key: 'idea:7' },
+        { id: 'b', category: 'community', subcategory: 'Feedback', source_key: 'idea:8' },
+        { id: 'c', category: 'community', subcategory: 'Feedback', source_key: 'idea:9' },
+        { id: 'd', category: 'development', source_key: 'task-claim:x' },
+      ],
+      error: null,
+    });
+    // 7 is a draft the viewer can read (author/staff); 8 is published;
+    // 9 is not readable (someone else's draft, or deleted).
+    const ideas = query({
+      data: [
+        { id: 7, status: 'Draft' },
+        { id: 8, status: 'Proposed' },
+      ],
+      error: null,
+    });
+    mocks.from.mockImplementation((table) => (table === 'ideas' ? ideas : q));
+    const page = await listPublicContributions('u1');
+    expect(ideas.in).toHaveBeenCalledWith('id', ['7', '8', '9']);
+    expect(page.items.map((i) => i.key)).toEqual(['idea:8', 'task-claim:x']);
+  });
+
+  it('drops every idea row when ideas cannot be checked', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'PGRST202', message: 'Could not find the function' },
+    });
+    const q = query({
+      data: [{ id: 'a', category: 'community', subcategory: 'Feedback', source_key: 'idea:7' }],
+      error: null,
+    });
+    const ideas = query({ data: null, error: { code: '500', message: 'boom' } });
+    mocks.from.mockImplementation((table) => (table === 'ideas' ? ideas : q));
+    const page = await listPublicContributions('u1');
+    expect(page.items).toEqual([]);
   });
 
   it('throws other errors so the section can say so', async () => {
