@@ -10,12 +10,15 @@ import {
   CONTRIBUTION_SOURCE_PREFIXES,
   CONTRIBUTIONS_ANCHOR,
   CONTRIBUTIONS_MAX_PAGE_SIZE,
+  DRAFT_IDEA_STATUS,
   FEEDBACK_SUBCATEGORIES,
   classifyMemorialCredit,
   contributionKindLabel,
   contributionsPath,
   formatContributionCount,
+  ideaIdFromSourceKey,
   isContributionKind,
+  isPublicIdeaStatus,
 } from '../constants/contributions';
 import { staffCreditSourceKey } from '../constants/staffCredit';
 
@@ -59,6 +62,24 @@ describe('classifyMemorialCredit', () => {
       classifyMemorialCredit({ category: 'development', archived_at: '2026-01-01T00:00:00Z' })
     ).toBeNull();
     expect(classifyMemorialCredit(null)).toBeNull();
+  });
+});
+
+describe('draft ideas (Forge #535)', () => {
+  it('treats only the draft status as private, in any case', () => {
+    expect(isPublicIdeaStatus('Draft')).toBe(false);
+    expect(isPublicIdeaStatus('draft')).toBe(false);
+    expect(isPublicIdeaStatus('DRAFT')).toBe(false);
+    expect(isPublicIdeaStatus('Proposed')).toBe(true);
+    expect(isPublicIdeaStatus(null)).toBe(true);
+    expect(isPublicIdeaStatus(undefined)).toBe(true);
+  });
+
+  it('reads the idea id from a memorial key', () => {
+    expect(ideaIdFromSourceKey('idea:42')).toBe('42');
+    expect(ideaIdFromSourceKey('idea:4x')).toBeNull();
+    expect(ideaIdFromSourceKey('task-claim:1')).toBeNull();
+    expect(ideaIdFromSourceKey(null)).toBeNull();
   });
 });
 
@@ -123,6 +144,35 @@ describe('SQL follows the same rules', () => {
     expect(itemsFn).toContain('coalesce(pc.is_anonymous, false) = false');
     expect(itemsFn).toContain("pc.category <> 'donations'");
     expect(itemsFn).toContain('coalesce(d.is_anonymous, true) = false');
+  });
+
+  it('skips draft ideas with the same test as the ideas read policy', () => {
+    const policy = readFileSync(
+      resolve(__dirname, '../../supabase/sql/supabase_launch_prep.sql'),
+      'utf8'
+    );
+    expect(policy).toContain(`lower(coalesce(status, '')) <> '${DRAFT_IDEA_STATUS}'`);
+    // List + count
+    expect(itemsFn).toContain(`and lower(coalesce(i.status, '')) <> '${DRAFT_IDEA_STATUS}'`);
+    // Backfill
+    expect(sql).toMatch(
+      /from public\.ideas i\s+join public\.profiles p on p\.id = i\.user_id\s+where lower\(coalesce\(i\.status, ''\)\) <> 'draft'/
+    );
+    // New-idea trigger: fires on publish / unpublish, credits only non-drafts
+    const ideaTrigger = sql.slice(
+      sql.indexOf('create or replace function public.trg_idea_memorial_credit'),
+      sql.indexOf('revoke all on function public.trg_idea_memorial_credit')
+    );
+    expect(ideaTrigger).toContain("lower(coalesce(new.status, '')) = 'draft'");
+    expect(ideaTrigger).toContain('delete from project_contributions');
+    expect(ideaTrigger).toContain('perform public.refresh_contribution_count(new.user_id)');
+    expect(sql).toContain('after insert or update of status on public.ideas');
+    // Guard for any other writer, and cleanup of existing draft credits
+    expect(sql).toContain('before insert on public.project_contributions');
+    expect(sql).toMatch(/delete from public\.project_contributions pc\s+using public\.ideas i/);
+    expect(sql).toMatch(
+      /revoke all on function public\.trg_skip_draft_idea_credit\(\) from public, anon, authenticated;/
+    );
   });
 
   it('never returns amounts or private notes', () => {

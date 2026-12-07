@@ -11,7 +11,9 @@
  *
  * Counted, one item each:
  *  - task: a completed task claim (memorial key `task-claim:`).
- *  - idea: an idea the person posted (`idea:`).
+ *  - idea: an idea the person posted (`idea:`). Draft ideas never count:
+ *    they are private to their author and staff (Forge #535). A credit for an
+ *    idea that was later deleted still counts, shown as "Idea (removed)".
  *  - showcase: an approved Community Showcase post (`showcase:`).
  *  - media: an Official Media video credit (`official-media:`).
  *  - feedback: a community feedback or playtest credit given by staff.
@@ -48,6 +50,24 @@ export const FEEDBACK_SUBCATEGORIES = Object.freeze([
   'playtesting',
   'playtest',
 ]);
+
+/**
+ * Idea status that keeps an idea private. Same test as the ideas read policy
+ * (supabase_launch_prep.sql) and contribution_items():
+ * `lower(coalesce(status, '')) <> 'draft'`.
+ */
+export const DRAFT_IDEA_STATUS = 'draft';
+
+/** True when an idea with this status may be credited and shown publicly. */
+export function isPublicIdeaStatus(status) {
+  return String(status ?? '').toLowerCase() !== DRAFT_IDEA_STATUS;
+}
+
+/** Idea id from an `idea:<id>` memorial key, or null. */
+export function ideaIdFromSourceKey(sourceKey) {
+  const m = /^idea:(\d{1,18})$/.exec(String(sourceKey ?? ''));
+  return m ? m[1] : null;
+}
 
 /** Filter chips, in display order. */
 export const CONTRIBUTION_KINDS = Object.freeze([

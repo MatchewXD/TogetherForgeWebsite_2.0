@@ -12,7 +12,7 @@
 -- src/constants/contributions.js; a unit test checks the rules match):
 --   * every public memorial credit for the person in project_contributions
 --     (user_id = person, archived_at is null, not anonymous, not a donation
---     mirror row). That ledger already holds completed tasks (task-claim:),
+--     mirror row, and not a credit for an idea that is a draft). That ledger already holds completed tasks (task-claim:),
 --     idea credits (idea:), approved Community Showcase posts (showcase:),
 --     Official Media credits (official-media:), Staff Grant Credits
 --     (staff-credit:) and manual staff credits (playtests, feedback,
@@ -22,6 +22,21 @@
 --     never returned.
 --   Donation mirror rows in project_contributions (category 'donations') are
 --   skipped so a gift is never counted twice.
+--
+-- Draft ideas are private (Forge #535). supabase_launch_prep.sql lets only
+-- the author and staff read an idea whose status is 'draft'. The functions
+-- here are security definer and skip that policy, so they apply the same test
+-- themselves, written exactly as the policy writes it:
+--   lower(coalesce(status, '')) <> 'draft'
+--   * no idea credit is recorded while the idea is a draft (the idea trigger,
+--     the backfill, and a guard on the ledger for any other writer such as
+--     ensure_project_contribution);
+--   * publishing a draft records the credit and refreshes the total;
+--   * a published idea set back to draft loses its credit (the ledger row is
+--     removed, so the list, the total and /contributors/all drop it);
+--   * contribution_items also skips any idea credit whose idea is a draft, so
+--     a stray row can never show. Credits for deleted ideas still show as
+--     "Idea (removed)".
 --
 -- Kinds (for the profile filter chips):
 --   task, idea, showcase, media, feedback (community feedback / playtests),
@@ -55,6 +70,12 @@ begin
   if to_regclass('public.donations') is null then
     raise exception 'donations missing: run supabase_donations_stripe.sql first.';
   end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'ideas' and column_name = 'status'
+  ) then
+    raise exception 'ideas.status missing: run the ideas scripts first.';
+  end if;
 end $$;
 
 create index if not exists idx_donations_user
@@ -64,6 +85,37 @@ create index if not exists idx_donations_user
 -- ---------------------------------------------------------------------------
 -- 1) Idea + Showcase credits recorded by the database
 -- ---------------------------------------------------------------------------
+-- Draft ideas never get a credit, whoever writes it (Forge #535). Returning
+-- null skips the insert; ensure_project_contribution then records nothing.
+create or replace function public.trg_skip_draft_idea_credit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.source_key ~ '^idea:[0-9]{1,18}$'
+     and exists (
+       select 1 from ideas i
+       where i.id = substr(new.source_key, 6)::bigint
+         and lower(coalesce(i.status, '')) = 'draft'
+     ) then
+    return null;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.trg_skip_draft_idea_credit() from public, anon, authenticated;
+
+drop trigger if exists trg_skip_draft_idea_credit on public.project_contributions;
+create trigger trg_skip_draft_idea_credit
+  before insert on public.project_contributions
+  for each row
+  execute function public.trg_skip_draft_idea_credit();
+
+-- Credit an idea when it is posted or published; take the credit away when a
+-- published idea goes back to draft.
 create or replace function public.trg_idea_memorial_credit()
 returns trigger
 language plpgsql
@@ -72,26 +124,46 @@ set search_path = public
 as $$
 declare
   v_username text;
+  v_is_draft boolean := lower(coalesce(new.status, '')) = 'draft';
+  v_was_draft boolean := false;
 begin
-  if new.user_id is null then
-    return new;
-  end if;
-  begin
-    select nullif(trim(username), '') into v_username
-    from profiles where id = new.user_id;
-    if not found then
+  if tg_op = 'UPDATE' then
+    v_was_draft := lower(coalesce(old.status, '')) = 'draft';
+    if v_is_draft = v_was_draft then
       return new;
     end if;
-    insert into project_contributions (
-      project_id, user_id, display_name, category, subcategory, role_label,
-      source_key, project_title_snapshot, username_snapshot, is_anonymous,
-      sort_order, created_at
-    ) values (
-      null, new.user_id, coalesce(v_username, 'Idea author'), 'community',
-      'Feedback', 'Idea author', 'idea:' || new.id::text, 'Ideas', v_username,
-      false, 0, coalesce(new.created_at, now())
-    )
-    on conflict (source_key) where source_key is not null do nothing;
+  end if;
+  begin
+    if v_is_draft then
+      -- Published -> draft: the idea is private again. Staff-archived rows
+      -- stay as they are (already hidden).
+      if tg_op = 'UPDATE' then
+        delete from project_contributions
+        where source_key = 'idea:' || new.id::text
+          and archived_at is null;
+      end if;
+    elsif new.user_id is not null then
+      select nullif(trim(username), '') into v_username
+      from profiles where id = new.user_id;
+      if found then
+        insert into project_contributions (
+          project_id, user_id, display_name, category, subcategory, role_label,
+          source_key, project_title_snapshot, username_snapshot, is_anonymous,
+          sort_order, created_at
+        ) values (
+          null, new.user_id, coalesce(v_username, 'Idea author'), 'community',
+          'Feedback', 'Idea author', 'idea:' || new.id::text, 'Ideas', v_username,
+          false, 0, coalesce(new.created_at, now())
+        )
+        on conflict (source_key) where source_key is not null do nothing;
+      end if;
+    end if;
+    -- The ledger triggers refresh the total; this also covers a status change
+    -- that left the ledger untouched (contribution_items reads the status).
+    if tg_op = 'UPDATE' and new.user_id is not null
+       and to_regprocedure('public.refresh_contribution_count(uuid)') is not null then
+      perform public.refresh_contribution_count(new.user_id);
+    end if;
   exception when others then
     raise warning 'idea memorial credit skipped: %', sqlerrm;
   end;
@@ -103,7 +175,7 @@ revoke all on function public.trg_idea_memorial_credit() from public, anon, auth
 
 drop trigger if exists trg_idea_memorial_credit on public.ideas;
 create trigger trg_idea_memorial_credit
-  after insert on public.ideas
+  after insert or update of status on public.ideas
   for each row
   execute function public.trg_idea_memorial_credit();
 
@@ -157,7 +229,16 @@ create trigger trg_showcase_memorial_credit
   for each row
   execute function public.trg_showcase_memorial_credit();
 
--- One-time backfill of ideas / approved posts the client never recorded.
+-- Remove idea credits for ideas that are drafts now (Forge #535).
+delete from public.project_contributions pc
+using public.ideas i
+where pc.source_key ~ '^idea:[0-9]{1,18}$'
+  and i.id = substr(pc.source_key, 6)::bigint
+  and lower(coalesce(i.status, '')) = 'draft'
+  and pc.archived_at is null;
+
+-- One-time backfill of published ideas / approved posts the client never
+-- recorded. Drafts are skipped.
 insert into public.project_contributions (
   project_id, user_id, display_name, category, subcategory, role_label,
   source_key, project_title_snapshot, username_snapshot, is_anonymous,
@@ -169,7 +250,8 @@ select
   nullif(trim(p.username), ''), false, 0, coalesce(i.created_at, now())
 from public.ideas i
 join public.profiles p on p.id = i.user_id
-where not exists (
+where lower(coalesce(i.status, '')) <> 'draft'
+  and not exists (
   select 1 from public.project_contributions pc
   where pc.source_key = 'idea:' || i.id::text
 );
@@ -299,6 +381,9 @@ as $$
       and pc.archived_at is null
       and coalesce(pc.is_anonymous, false) = false
       and pc.category <> 'donations'
+      -- Draft ideas are private (same test as the ideas read policy). A
+      -- deleted idea has no row here and still shows as "Idea (removed)".
+      and lower(coalesce(i.status, '')) <> 'draft'
 
     union all
 
@@ -512,4 +597,25 @@ notify pgrst, 'reload schema';
 --   from public.profile_contribution_counts cc limit 20;
 --   -- anon cannot call the internal function:
 --   set role anon; select * from public.contribution_items('<user uuid>'); reset role;
+--
+-- Verify: no draft idea is credited, listed or counted (Forge #535).
+-- Each query must return 0.
+--   -- no ledger credit for a draft idea (archived rows are hidden anyway):
+--   select count(*) from public.project_contributions pc
+--   join public.ideas i on pc.source_key = 'idea:' || i.id::text
+--   where lower(coalesce(i.status, '')) = 'draft' and pc.archived_at is null;
+--   -- no draft in anyone's list (run as postgres / service role):
+--   select count(*) from public.ideas i
+--   cross join lateral public.contribution_items(i.user_id) ci
+--   where lower(coalesce(i.status, '')) = 'draft'
+--     and ci.item_key = 'idea:' || i.id::text;
+--   -- every stored total matches the list:
+--   select count(*) from public.profile_contribution_counts cc
+--   where cc.total <> (select count(*) from public.contribution_items(cc.user_id));
+--
+-- Publish / unpublish check (staging, on a test idea you own, then undo):
+--   update public.ideas set status = 'Draft' where id = <idea id>;
+--     -- its idea: credit is gone and the author's total dropped by one
+--   update public.ideas set status = 'Proposed' where id = <idea id>;
+--     -- the credit is back and the total went up by one
 -- ---------------------------------------------------------------------------
