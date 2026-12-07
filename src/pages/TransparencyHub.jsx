@@ -48,7 +48,7 @@ const GOVERNANCE_ROWS = [
     title: 'Outside capital',
     paragraphs: [
       'Together Forge will not take outside investors.',
-      'We will not sell ownership, decision-making power, or any form of ongoing control to third parties. The studio is structured to remain independent and accountable to the community that builds and supports it, not to external capital.',
+      'We will not sell ownership, decision-making power, or any form of ongoing control to third parties. The studio is structured to remain independent and accountable to the community that supports it, not to external capital.',
     ],
   },
   {

@@ -384,7 +384,7 @@ const HomePage = () => {
       >
         <div className="container-custom max-w-3xl">
           <h2 className={sectionTitleClass}>
-            Built by the community. Owned by no one else.
+            No investors. No shareholders. Just the community.
           </h2>
           <div className="mt-6 space-y-4 text-sm sm:text-base leading-relaxed text-text-secondary">
             <p>
@@ -397,8 +397,8 @@ const HomePage = () => {
               Together Forge will not take outside investors. We will not sell
               ownership, decision-making power, or any form of ongoing control
               to third parties. The studio is structured to remain independent
-              and accountable to the community that builds and supports it, not
-              to external capital.
+              and accountable to the community that supports it, not to external
+              capital.
             </p>
             <p>
               Most large companies have stopped experimenting. They reduce risk
