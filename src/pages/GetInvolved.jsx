@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ExternalLink, Youtube } from 'lucide-react';
 
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Buttons';
@@ -17,8 +17,11 @@ import Modal from '../components/ui/Modal';
 import DiscordLink from '../components/ui/DiscordLink';
 import XLink from '../components/ui/XLink';
 import VolunteerOfferForm from '../components/getInvolved/VolunteerOfferForm';
+import ShareSiteButtons, {
+  SHARE_ACTION_CLASS,
+} from '../components/getInvolved/ShareSiteButtons';
 import { COMMUNITY_MODERATOR_ACTIVITIES } from '../constants/volunteer';
-import { signInPath } from '../utils/safeNextPath';
+import { YOUTUBE_URL } from '../constants/communityLinks';
 
 const GET_INVOLVED_BANNER_SRC = '/images/Get_Involved_Background.webp';
 
@@ -52,40 +55,6 @@ const CONTENT_CREATORS_FOCUS = {
 /** Single styled section title (no eyebrow + h2 pair). */
 const pathHeadingClass =
   'section-header !mb-5 !text-2xl sm:!text-3xl !font-bold !tracking-tight !normal-case !text-white ![letter-spacing:0.01em]';
-
-/**
- * "Start here" quick wins for a first visit: each one is doable in minutes.
- * Order matters: account first, then the most concrete actions.
- */
-const FIRST_STEPS = [
-  {
-    id: 'join',
-    title: 'Make a free account',
-    body: 'One account for claiming tasks, posting ideas, voting, and earning public credit.',
-    to: signInPath('/open-work'),
-    cta: 'Join or sign in',
-  },
-  {
-    id: 'task',
-    title: 'Claim an open task',
-    body: 'Pick something on a live Task Board. Open a task to see its difficulty and details before you claim it.',
-    to: '/open-work',
-    cta: 'See open work',
-  },
-  {
-    id: 'ideas',
-    title: 'Vote on or share an idea',
-    body: 'Browse game ideas, vote for the ones you like, or add your own.',
-    to: '/ideas',
-    cta: 'Browse ideas',
-  },
-  {
-    id: 'discord',
-    title: 'Say hi on Discord',
-    body: 'Ask questions, meet the team, and find people to work with.',
-    discord: true,
-  },
-];
 
 function scrollToId(id) {
   const el = document.getElementById(String(id).replace(/^#/, ''));
@@ -393,7 +362,7 @@ const GetInvolved = () => {
       return;
     }
     const alias = {
-      start: 'start-here',
+      start: 'game-development',
       'open-needs': 'platform-skills',
       'moderation-roles': 'community-moderation',
       paths: 'game-development',
@@ -420,113 +389,57 @@ const GetInvolved = () => {
               Get Involved
             </h1>
             <p className="text-base sm:text-lg text-white/85 leading-relaxed max-w-xl">
-              Together Forge is built by volunteers: game work, ideas, media,
-              community care, platform skills, and optional support. Find the
-              path that fits you.
+              Together Forge is supported by its community. You can help through
+              game development, ideas and feedback, content, community care,
+              platform skills, spreading the word, or funding the studio. Find
+              the path that fits you.
             </p>
             <p className="mt-3 text-sm text-white/70 leading-relaxed max-w-xl">
-              Paid opportunities will open later once studio income is stable.
-              For now, contributions are volunteer with public credit where the
-              product supports it.
+              Helping is voluntary. Your contributions are credited publicly on
+              your profile and in the games you help make.
             </p>
           </div>
         </div>
       </header>
 
       <div className="container-custom relative z-10 py-14 md:py-20 space-y-20 md:space-y-28">
-        {/* 0 — Start here: concrete first actions for a brand-new visitor */}
-        <section
-          id="start-here"
-          aria-labelledby="start-here-heading"
-          className="scroll-mt-24"
-        >
-          <h2 id="start-here-heading" className={pathHeadingClass}>
-            New here? Start here
-          </h2>
-          <p className="text-text-secondary text-sm sm:text-base leading-relaxed max-w-2xl mb-6">
-            Each step takes a few minutes. Go in order, or jump to the one that
-            fits. You do not need to apply or be an expert to help.
-          </p>
-          <ol className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {FIRST_STEPS.map((step, idx) => (
-              <li key={step.id} className="min-w-0">
-                <Card className="h-full p-5 bg-cyber-card/80 border-cyber-border flex flex-col gap-3">
-                  <span className="text-xs font-mono tracking-widest text-neon-cyan uppercase">
-                    Step {idx + 1}
-                  </span>
-                  <h3 className="text-base sm:text-lg font-semibold text-white leading-snug">
-                    {step.title}
-                  </h3>
-                  <p className="text-sm text-text-secondary leading-relaxed flex-1">
-                    {step.body}
-                  </p>
-                  {step.discord ? (
-                    <DiscordLink
-                      variant="button"
-                      labelKey="join"
-                      className="self-start"
-                    />
-                  ) : (
-                    <Button size="sm" className="gap-2 self-start" to={step.to}>
-                      {step.cta}
-                      <ArrowRight className="w-4 h-4" />
-                    </Button>
-                  )}
-                </Card>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-5 text-sm text-text-muted leading-relaxed">
-            Questions first? Read{' '}
-            <Link to="/how-it-works" className="text-neon-cyan hover:underline">
-              How it works
-            </Link>{' '}
-            or the{' '}
-            <Link to="/faq" className="text-neon-cyan hover:underline">
-              FAQ
-            </Link>
-            . Found something broken on the site?{' '}
-            <Link to="/bugs/report" className="text-neon-cyan hover:underline">
-              Report a bug
-            </Link>
-            .
-          </p>
-        </section>
-
-        {/* 1 — text start (spot-end when art exists) */}
-        <PathSection
-          id="game-development"
-          headingId="game-dev-heading"
-          title="Game Development"
-          layout="spot-end"
-          actions={
-            <>
-              <Button
-                type="button"
-                className="gap-2"
-                to="/open-work"
-              >
-                Open Work
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                className="gap-2"
-                to="/projects"
-              >
-                Projects
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </>
-          }
-        >
-          <p>
-            Help build the games: code, design, art, audio, testing, and more
-            on live project boards. Completed work earns public credit on
-            contributor profiles and project spaces.
-          </p>
-        </PathSection>
+        {/* The paths (most to least impact) */}
+        <div className="space-y-10 md:space-y-12">
+          {/* 1 — text start (spot-end when art exists) */}
+          <PathSection
+            id="game-development"
+            headingId="game-dev-heading"
+            title="Game Development"
+            layout="spot-end"
+            actions={
+              <>
+                <Button
+                  type="button"
+                  className="gap-2"
+                  to="/open-work"
+                >
+                  Open Work
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="gap-2"
+                  to="/projects"
+                >
+                  Projects
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              </>
+            }
+          >
+            <p>
+              Help build the games: code, design, art, audio, testing, and more
+              on live project boards. Completed work earns public credit on
+              contributor profiles and project spaces.
+            </p>
+          </PathSection>
+        </div>
 
         {/* 2 — text end (spot-start when art exists) */}
         <PathSection
@@ -720,6 +633,67 @@ const GetInvolved = () => {
           </p>
         </PathSection>
 
+        {/* Join the community: an invitation to Discord (before Spread the word) */}
+        <section
+          id="community"
+          aria-labelledby="community-heading"
+          className="scroll-mt-24"
+        >
+          <Card className="bg-cyber-card/80 p-6 sm:p-8 md:p-10 flex flex-col md:flex-row md:items-center gap-6 border-neon-cyan/20">
+            <div className="min-w-0 flex-1">
+              <h2
+                id="community-heading"
+                className={`${pathHeadingClass} !mb-3`}
+              >
+                Join the community
+              </h2>
+              <p className="text-sm sm:text-base text-text-secondary leading-relaxed">
+                Come say hi on Discord. Ask questions, share what you&apos;re
+                working on, and find people to build with.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2 shrink-0 self-start md:self-auto">
+              <DiscordLink variant="button" labelKey="join" />
+              <XLink variant="button" labelKey="follow" />
+            </div>
+          </Card>
+        </section>
+
+        {/* Spread the word: easy help, about 30 seconds (just before Support the Studio) */}
+        <PathSection
+          id="spread-the-word"
+          headingId="spread-heading"
+          title="Spread the word"
+          layout="centered"
+          after={
+            <ShareSiteButtons className="mt-8">
+              <Button
+                variant="secondary"
+                className={SHARE_ACTION_CLASS}
+                href={YOUTUBE_URL}
+                target="_blank"
+              >
+                <Youtube className="w-4 h-4 shrink-0" aria-hidden />
+                Subscribe on YouTube
+                <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-80" aria-hidden />
+              </Button>
+              <XLink variant="button" labelKey="follow" className="w-full h-full text-center" />
+              <DiscordLink variant="button" labelKey="join" className="w-full h-full text-center" />
+            </ShareSiteButtons>
+          }
+        >
+          <p>
+            One of the best ways to help is to share Together Forge and
+            subscribe. The bigger the community gets, the more Together Forge
+            can build.
+          </p>
+          <p>
+            Share a video with a friend or a community you are part of,
+            subscribe on YouTube, follow on X, or join the Discord. It takes
+            about 30 seconds.
+          </p>
+        </PathSection>
+
         {/* 6 — text end for variety */}
         <PathSection
           id="support-studio"
@@ -798,33 +772,6 @@ const GetInvolved = () => {
                 src={PATH_SPOT_SRC.recognition}
                 className="lg:col-span-5"
               />
-            </div>
-          </Card>
-        </section>
-
-        {/* Discord */}
-        <section
-          id="community"
-          aria-labelledby="community-heading"
-          className="scroll-mt-24"
-        >
-          <Card className="bg-cyber-card/80 p-6 sm:p-8 md:p-10 flex flex-col md:flex-row md:items-center gap-6 border-neon-cyan/20">
-            <div className="min-w-0 flex-1">
-              <h2
-                id="community-heading"
-                className={`${pathHeadingClass} !mb-3`}
-              >
-                Coordinate on Discord when you are ready
-              </h2>
-              <p className="text-sm sm:text-base text-text-secondary leading-relaxed">
-                The site is the public home for each path and for private
-                applications. Discord is where day-to-day coordination and chat
-                continue.
-              </p>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-2 shrink-0 self-start md:self-auto">
-              <DiscordLink variant="button" labelKey="join" />
-              <XLink variant="button" labelKey="follow" />
             </div>
           </Card>
         </section>
