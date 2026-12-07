@@ -117,7 +117,7 @@ const TASK_SELECT =
  * Vercel CDN and are not part of this test.
  *
  * @param {{ projectId?: string|null, projectSlug?: string|null, sampleUserIds?: string[], taskIds?: string[] }} ctx
- * @param {{ cachedStats?: boolean }} opts  cachedStats: Home stats served from the tab cache
+ * @param {{ cachedStats?: boolean }} opts  cachedStats: Home stats and feed served from the tab cache
  */
 export function pageRequests(page, ctx = {}, opts = {}) {
   const enc = encodeURIComponent;
@@ -130,15 +130,18 @@ export function pageRequests(page, ctx = {}, opts = {}) {
 
   switch (page) {
     case 'home': {
-      const reqs = [];
-      if (!opts.cachedStats) reqs.push(rpc('get_public_community_stats'));
-      reqs.push(
+      // The tab keeps the stats and the activity feed for 60 s (Forge #536),
+      // so a cached visit makes none of these.
+      if (opts.cachedStats) return [];
+      return [
+        rpc('get_public_community_stats'),
         get('home activity_log', `/activity_log?select=id,project_id,user_id,action,target_type,target_id,target_title,created_at,profiles(username,avatar_url,pinned_badge_key)&action=in.${ACTIVITY_ACTIONS}&order=created_at.desc&limit=24`),
         get('home recent ideas', '/ideas?select=id,title,user_id,created_at,status&status=neq.Draft&order=created_at.desc&limit=6'),
         get('home task meta', `/tasks?select=id,board_scope,staff_only,archived_at&id=in.${taskIn}`),
-        get('home profiles', `/profiles?select=id,username,avatar_url,pinned_badge_key&id=in.${userIn}`)
-      );
-      return reqs;
+        get('home profiles', `/profiles?select=id,username,avatar_url,pinned_badge_key&id=in.${userIn}`),
+        // Happening now (polls are off in production, so the open question read)
+        get('home open question', '/open_questions?select=id,title,status,closes_at&status=eq.open&order=created_at.desc&limit=5'),
+      ];
     }
     case 'getInvolved':
       return [];

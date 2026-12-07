@@ -404,6 +404,7 @@ supabase db query --linked -f supabase/sql/supabase_task_limit_bypass.sql
 - `record_traffic_heartbeat` now returns `{ ok, spike, beat_ms }`. Rush mode: writes nothing. Otherwise the shared sweep runs at most every 15 s and the interval grows with load (40 s under 300 active, 90 s under 1,000, else 180 s). "Active now" uses `beat_ms + 20 s` as its window.
 - `traffic_pageviews`: raw rows older than 90 days roll up into `traffic_pageviews_daily` / `traffic_visitors_daily` and are deleted daily by pg_cron (`tf-traffic-rollup`). `get_traffic_report` reads both.
 - `get_public_community_stats()` reads a one-row cache refreshed every minute by pg_cron (`tf-community-stats`); the counting moved to the internal `compute_public_community_stats()`.
+- The payload also has `open_tasks` (Forge #536): public tasks a visitor can claim right now, counted by the internal `count_claimable_public_tasks()` with the same rules as `claim_task` (public board, not archived, not Staff Only, ToDo, not an epic, no open sub-tasks, no active or pending claim, not waiting on an unfinished "Blocked by" task). Home › Happening now shows it. **Re-run this file** on staging, then production, to add it; until then Home shows a "See the task boards" link in its place.
 - Needs `pg_cron` (the file enables it), `is_staff()` and the traffic tables. The site code works with or without it.
 - Run on **staging first**, then production, outside a spike. Verify with the queries at the end of the file.
 
