@@ -68,6 +68,8 @@ import { AwardTierIcon } from '../components/awards/awardIcons';
 import ReportContentButton from '../components/conduct/ReportContentButton';
 import OpenConductCaseButton from '../components/conduct/OpenConductCaseButton';
 import useIsModerator from '../hooks/useIsModerator';
+import usePageMeta from '../hooks/usePageMeta';
+import { profileDescription } from '../utils/routeMeta';
 
 const chip = (text) =>
   (text || '')
@@ -123,6 +125,14 @@ const PublicProfile = () => {
   const username = rawUsername ? decodeURIComponent(rawUsername) : '';
 
   const [profile, setProfile] = useState(null);
+  usePageMeta(
+    profile?.username
+      ? {
+          title: profile.username,
+          description: profileDescription(profile.username, profile.bio),
+        }
+      : null
+  );
   const [stats, setStats] = useState({
     ideas: 0,
     tasksCompleted: 0,

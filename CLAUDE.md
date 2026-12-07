@@ -94,7 +94,10 @@ src/
   content/legal/           Terms, Privacy, Guidelines, Payments text
   lib/                     supabase client, error reporter, Turnstile, lazy page loader
   __tests__/               all unit/component tests (*.test.js / *.test.jsx)
-api/og.js                  Vercel function: share-preview HTML for crawlers (see vercel.json rewrites)
+api/og.js                  Vercel function: share-preview HTML for link-preview crawlers (vercel.json
+                           rewrites: ideas, projects, profiles, then every other page). Page titles and
+                           descriptions live in src/utils/routeMeta.js, shared by the app (RouteMeta,
+                           usePageMeta) and api/og.js; edit copy there, not in pages
 api/health.js              Vercel function: uptime-monitor health check (no DB; ?deep=1 checks
                            Supabase, edge-cached 60s). See docs/MONITORING_AND_BACKUPS.md
 supabase/

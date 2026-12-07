@@ -24,10 +24,6 @@ import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Buttons';
 
-const PAGE_TITLE = 'Together Forge';
-const PAGE_DESCRIPTION =
-  'Collaborative lab for sharing, discussing, and voting on game mechanics. Community-first testing ground before full prototypes and Unreal integration.';
-
 /** Static featured demos for MVP (no backend yet). */
 const FEATURED_DEMOS = [
   {
@@ -136,23 +132,7 @@ const PURPOSE_POINTS = [
 
 const MechanicLab = () => {
   useEffect(() => {
-    const prevTitle = document.title;
-    document.title = PAGE_TITLE;
-    let meta = document.querySelector('meta[name="description"]');
-    const prevDesc = meta?.getAttribute('content') || '';
-    if (!meta) {
-      meta = document.createElement('meta');
-      meta.setAttribute('name', 'description');
-      document.head.appendChild(meta);
-    }
-    meta.setAttribute('content', PAGE_DESCRIPTION);
-
     window.scrollTo(0, 0);
-
-    return () => {
-      document.title = prevTitle;
-      if (meta) meta.setAttribute('content', prevDesc);
-    };
   }, []);
 
   return (

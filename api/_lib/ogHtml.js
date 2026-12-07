@@ -1,13 +1,28 @@
 /**
  * Share-preview HTML for link unfurlers (Discord, X, Slack, ...).
  * Pure helpers: no network, no Vercel APIs, so they are unit tested.
+ *
+ * Page titles and descriptions come from src/utils/routeMeta.js, the same
+ * table the app uses for the browser tab, so both always agree.
  */
 
-export const SITE_URL = 'https://togetherforge.net';
-export const SITE_NAME = 'Together Forge';
+import {
+  DEFAULT_DESCRIPTION,
+  HOME_TITLE,
+  ORGANIZATION_JSON_LD,
+  SITE_NAME,
+  SITE_URL,
+  formatPageTitle,
+  getRouteMeta,
+  ideaDescription,
+  normalizePath,
+  profileDescription,
+  summarizeText,
+} from '../../src/utils/routeMeta.js';
+
+export { DEFAULT_DESCRIPTION, SITE_NAME, SITE_URL };
 export const DEFAULT_IMAGE = `${SITE_URL}/og-image.jpg`;
-export const DEFAULT_DESCRIPTION =
-  'Together Forge is a community-supported indie game studio building cooperative games in the open. Share ideas, claim real work, and see how support is used.';
+export const DEFAULT_IMAGE_ALT = 'Together Forge game development studio emblem';
 
 export function escapeHtml(value) {
   return String(value ?? '')
@@ -19,16 +34,8 @@ export function escapeHtml(value) {
 }
 
 /** Collapse whitespace / markdown noise and cut at a word boundary. */
-export function summarize(text, max = 200) {
-  const clean = String(text ?? '')
-    .replace(/[#*_`>~]+/g, ' ')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (clean.length <= max) return clean;
-  const cut = clean.slice(0, max - 1);
-  const lastSpace = cut.lastIndexOf(' ');
-  return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+export function summarize(text, max = 155) {
+  return summarizeText(text, max);
 }
 
 /** Only absolute https images are safe to hand to unfurlers. */
@@ -38,15 +45,30 @@ export function safeImage(url) {
 }
 
 /**
- * @param {{ title?: string, description?: string, image?: string, path?: string, type?: string }} meta
+ * @param {{ title?: string, description?: string, image?: string, path?: string,
+ *   type?: string, card?: 'summary' | 'summary_large_image', jsonLd?: object }} meta
+ *   title is the bare page title; '' or missing gives the home title.
  */
 export function renderOgHtml(meta = {}) {
-  const title = meta.title ? `${meta.title} | ${SITE_NAME}` : SITE_NAME;
+  const title = formatPageTitle(meta.title);
   const description = summarize(meta.description) || DEFAULT_DESCRIPTION;
   const image = safeImage(meta.image);
+  const isDefaultImage = image === DEFAULT_IMAGE;
+  const card = meta.card === 'summary' && !isDefaultImage ? 'summary' : 'summary_large_image';
   const path = String(meta.path || '/').startsWith('/') ? meta.path || '/' : '/';
   const url = `${SITE_URL}${path}`;
   const e = escapeHtml;
+  const defaultImageTags = isDefaultImage
+    ? `
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${e(DEFAULT_IMAGE_ALT)}" />`
+    : '';
+  // JSON in a data block: escape "<" so text can never close the script tag
+  const jsonLd = meta.jsonLd
+    ? `
+    <script type="application/ld+json">${JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c')}</script>`
+    : '';
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -59,11 +81,12 @@ export function renderOgHtml(meta = {}) {
     <meta property="og:title" content="${e(title)}" />
     <meta property="og:description" content="${e(description)}" />
     <meta property="og:url" content="${e(url)}" />
-    <meta property="og:image" content="${e(image)}" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image" content="${e(image)}" />${defaultImageTags}
+    <meta name="twitter:card" content="${card}" />
+    <meta name="twitter:site" content="@TogetherForge" />
     <meta name="twitter:title" content="${e(title)}" />
     <meta name="twitter:description" content="${e(description)}" />
-    <meta name="twitter:image" content="${e(image)}" />
+    <meta name="twitter:image" content="${e(image)}" />${jsonLd}
   </head>
   <body>
     <h1>${e(title)}</h1>
@@ -74,27 +97,67 @@ export function renderOgHtml(meta = {}) {
 `;
 }
 
+/** Any app path → preview meta from the shared route table. */
+export function pageMeta(pathname) {
+  const path = normalizePath(pathname);
+  if (path === '/') {
+    return {
+      title: '',
+      description: DEFAULT_DESCRIPTION,
+      path: '/',
+      type: 'website',
+      jsonLd: ORGANIZATION_JSON_LD,
+    };
+  }
+  const meta = getRouteMeta(path);
+  if (!meta.known) return { title: '', description: DEFAULT_DESCRIPTION, path: '/', type: 'website' };
+  return { title: meta.title, description: meta.description, path, type: 'website' };
+}
+
 /** Idea row → preview meta. Drafts never get a specific preview. */
 export function ideaMeta(row, id) {
   const path = `/ideas/${id}`;
   if (!row || String(row.status || '').toLowerCase() === 'draft') {
-    return { title: 'Ideas', path, type: 'website' };
+    return { ...pageMeta('/ideas'), path };
   }
   return {
     title: row.title || 'Idea',
-    description: row.summary || row.description || row.problem_statement || '',
+    description: ideaDescription(row.summary || row.description || row.problem_statement || ''),
     image: row.image_url,
     path,
   };
 }
 
-/** Project row → preview meta. */
+/** Project row → preview meta. Curated copy (route table) wins over the row. */
 export function projectMeta(row, slug) {
   const path = `/projects/${slug}`;
-  if (!row) return { title: 'Projects', path, type: 'website' };
+  const route = getRouteMeta(path);
+  if (route.known && route.title !== 'Projects') {
+    return { title: route.title, description: route.description, path, type: 'website' };
+  }
+  if (!row) return { ...pageMeta('/projects'), path };
   return {
     title: row.title || 'Project',
-    description: row.summary || row.description || '',
+    description: row.summary || row.description || route.description,
     path,
   };
 }
+
+/** Public profile row → preview meta. Banned or missing profiles get the generic card. */
+export function profileMeta(row, username) {
+  const path = `/u/${encodeURIComponent(username)}`;
+  if (!row || String(row.moderation_status || '').toLowerCase() === 'banned') {
+    return { ...pageMeta('/u'), path, type: 'website' };
+  }
+  const name = row.username || username;
+  return {
+    title: name,
+    description: profileDescription(name, row.bio),
+    image: row.avatar_url,
+    card: 'summary',
+    path: `/u/${encodeURIComponent(name)}`,
+    type: 'profile',
+  };
+}
+
+export { HOME_TITLE };
