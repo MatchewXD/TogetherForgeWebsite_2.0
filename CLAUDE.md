@@ -73,6 +73,8 @@ Other repo tooling (not part of verification):
   shows a dry-run summary, then applies it. Production is refused unless the same SQL was applied
   to staging. Never deletes items with claims or submissions (archives them). Format and rules:
   `docs/TASKBOARD_TOOLS.md`. Shared code in `scripts/lib/` (tested in `taskboardTools.test.js`).
+- The Tether board is Tether game development only; completing a task there earns Tether credit.
+  Never add general Together Forge tasks to it.
 
 These touch real Supabase projects. Never run them unless the task explicitly asks (the read-only
 export is the exception).
