@@ -5,6 +5,7 @@
  */
 
 import { supabase } from '../lib/supabase';
+import { canShowDonationAmount } from '../constants/donationAmounts';
 
 /**
  * @returns {Promise<{
@@ -112,8 +113,35 @@ export async function getPublicStudioSupporterCount() {
 }
 
 /**
+ * Monthly support totals (all gifts, named and anonymous) for the
+ * Transparency "Money in" chart. Aggregates only: no per-gift amounts.
+ * Returns oldest month first, as dollars. `null` when the RPC is not
+ * deployed yet (callers fall back to the named amounts they have).
+ * @param {{ fundType?: 'studio'|'runway', months?: number }} [opts]
+ * @returns {Promise<number[]|null>}
+ */
+export async function getPublicMonthlySupport(opts = {}) {
+  const fundType = opts.fundType === 'runway' ? 'runway' : 'studio';
+  const months = Math.min(Math.max(Number(opts.months) || 6, 1), 12);
+  try {
+    const { data, error } = await supabase.rpc('get_public_monthly_support', {
+      p_fund_type: fundType,
+      p_months: months,
+    });
+    if (error || !Array.isArray(data)) return null;
+    return data
+      .filter((r) => r && typeof r.month === 'string')
+      .sort((a, b) => a.month.localeCompare(b.month))
+      .map((r) => (Number(r.amount_cents) || 0) / 100);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Recent donations for social proof, scoped to studio or runway.
- * Named supporters may show amount in UI; anonymous show a name only.
+ * `amountCents` is set only for named supporters (see canShowDonationAmount);
+ * anonymous gifts come back with `amountCents: null`.
  * @param {number} [limit=12]
  * @param {{ fundType?: 'studio'|'runway' }} [opts]
  */
@@ -169,12 +197,11 @@ export async function getPublicRecentDonations(limit = 12, opts = {}) {
   }
 }
 
-function mapRecentRow(row) {
+export function mapRecentRow(row) {
   if (!row) return null;
-  const amountCents =
+  const rawCents =
     Number(row.amount_cents) ||
     (row.amount != null ? Math.round(Number(row.amount) * 100) : 0);
-  if (!amountCents) return null;
 
   const flaggedAnonymous = row.is_anonymous ?? row.isAnonymous;
   const displayName = String(
@@ -192,12 +219,17 @@ function mapRecentRow(row) {
   const label = isNamed
     ? usernameRaw || displayName || 'Supporter'
     : 'Anonymous Supporter';
+  const createdAt = row.created_at || row.createdAt || null;
+
+  // Amounts only for named supporters who chose credit after the checkout
+  // said "name and amount". Anonymous gifts never carry an amount, even if
+  // an older RPC still sends one.
+  const showAmount =
+    rawCents > 0 && canShowDonationAmount({ isAnonymous: !isNamed, createdAt });
 
   return {
-    // Donations page list shows no amounts; Transparency shows them for
-    // named (opted-in) supporters only.
-    amountCents,
-    createdAt: row.created_at || row.createdAt || null,
+    amountCents: showAmount ? rawCents : null,
+    createdAt,
     isRecurring: Boolean(row.is_recurring ?? row.interval === 'month'),
     isAnonymous: !isNamed,
     username: isNamed ? username : null,
@@ -494,9 +526,13 @@ function recentFromLocalStorage(limit, fundType = 'studio') {
     const isAnonymous = d.isAnonymous !== false && !d.username;
     const username =
       !isAnonymous && d.username ? String(d.username).trim() : null;
+    const createdAt = d.timestamp || null;
+    const showAmount =
+      amountCents > 0 &&
+      canShowDonationAmount({ isAnonymous: !username, createdAt });
     return {
-      amountCents,
-      createdAt: d.timestamp || null,
+      amountCents: showAmount ? amountCents : null,
+      createdAt,
       isRecurring: d.interval === 'month',
       isAnonymous: !username,
       username,
@@ -548,6 +584,7 @@ export default {
   getPublicSupportSummary,
   getPublicStudioSupporterCount,
   getPublicRecentDonations,
+  getPublicMonthlySupport,
   getPublicFundContributors,
   hydrateContributorProfiles,
   uniqueContributorsFromLocal,

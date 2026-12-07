@@ -287,6 +287,7 @@ function FinanceDashboardView({
   expenses = [],
   loading = false,
   supporterCount = null,
+  monthlyInflow = null,
   donationsEnabled = areDonationsEnabled(),
 }) {
   const data =
@@ -305,7 +306,12 @@ function FinanceDashboardView({
   const { totalCents: spentCents, byCategory } = sumStudioExpenses(expenseRows);
 
   const gross = grossCents / 100;
-  const inflowTrend = buildMonthlyInflow(items);
+  // Server monthly totals include anonymous gifts; the recent list only
+  // carries named amounts, so it is a fallback until that RPC is deployed.
+  const inflowTrend =
+    Array.isArray(monthlyInflow) && monthlyInflow.length > 0
+      ? monthlyInflow
+      : buildMonthlyInflow(items);
   const hasSpendHistory = spentCents > 0;
 
   if (loading) {
