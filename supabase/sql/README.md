@@ -324,6 +324,7 @@ supabase db query --linked -f supabase/sql/supabase_task_limit_bypass.sql
 | `supabase_votes_likes_lockdown.sql` | Vote / like rows own-row + staff only; aggregate count RPCs |
 | `supabase_ideas_trending.sql` | `ideas.trending_score` + hourly pg_cron refresh for the Trending sort |
 | `supabase_decision_logs.sql` | Staff-managed Transparency decision logs |
+| `supabase_decision_log_founder_pay_wording.sql` | One-off: new founder-pay wording on the seeded Decision Log row, only if it still has the old text (Forge #542) |
 | `supabase_studio_published_expenses.sql` | Published LLC operating expenses (Transparency; Relay Operating only) |
 | `supabase_traffic.sql` | Staff Traffic dashboard (first-party; staff aggregates only) |
 | `supabase_launch_spike.sql` | Rush mode switch, adaptive heartbeat, pageview retention/rollup, cached Home stats |

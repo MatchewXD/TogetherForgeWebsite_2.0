@@ -1,8 +1,9 @@
-# Pre-launch status (Forge #449, Dec 5 2026; Email section added by #461)
+# Pre-launch status (Forge #449, Dec 5 2026; Email section added by #461; database state by #542, Dec 7)
 
 One list of what is really left before going public. Checked from git, the Forge Desk reports of
 #150, #168, #185, #186, #223, #245, #352, #370, #422, and read-only queries against **staging**.
-Production was **not** checked (see "Matt: decide / check").
+On Dec 7 (#542) production was checked **read-only** and everything below was applied to staging
+and tested there (see "Database state" and "Matt: production list").
 
 Staging = `qoriotympchrtxhjcfux`, production = `lbstantgrrrupzeasndg`.
 
@@ -24,92 +25,107 @@ Staging = `qoriotympchrtxhjcfux`, production = `lbstantgrrrupzeasndg`.
       bug reporter emails, `credit_ai_tokens` not callable by anon, old member claim policies gone,
       all 5 storage buckets limited to 5 MB images).
 - [x] No secrets in the repo; `npm audit` was clean at #168.
+- [x] **Staging database is complete (#542, Dec 7):** every file in "Matt: production list" was
+      applied to staging in that order and `submit-contact-message` was deployed there. Verify
+      queries passed (anon can't read vote/like rows or `contact_messages`, internal RPCs not
+      callable by anon, no draft idea credited, every stored contribution total matches its list,
+      Home stats show 4 open tasks). Lint, vitest (1,860 tests) and both builds pass on `main`.
+      Checked through the API as a signed-out visitor; a click-through in a browser is still open
+      (see "Still to build / do").
 
-**Order (do not skip ahead):** 1. merge the branch below → 2. apply/deploy on **staging** → 3.
-apply/deploy on **production** (including the #422 Contact SQL and Edge Function) → 4. **only then
-push `main`**. Pushing first ships a Contact page whose backend doesn't exist yet.
+**Order (do not skip ahead):** 1. backup → 2. run "Matt: production list" on **production** in
+one sitting → 3. **then push `main`** straight away. Pushing first ships a Contact page whose
+backend doesn't exist yet and a Home page without its task count.
 
 ## Matt: merge
 
-- [ ] **Push `main` — last, after the production steps in "Matt: apply / deploy".** Local `main` is
-      16 commits ahead of `origin/main`. `origin/main` only has #150 and #168 (plus your Nov 19 fix
-      `f052463`). Everything from #185 onward (#185, #186, #223, #245, #352, #370, #422) is **not on
-      GitHub and not deployed**. If you push before the #422 production steps, the Contact page will
-      show "could not be sent".
-- [ ] **Merge `claude/task-353-ignore-worktrees`** (1 commit, not merged). It keeps `.worktrees/`
-      (where Forge Desk's merge worktree now lives) out of vitest, oxlint, the dev watcher and git.
-      Without it a vitest run from the repo folder may also run the merge worktree's copy.
+- [ ] **Push `main` — last, right after the production list below.** Local `main` is 63 commits
+      ahead of `origin/main` (Dec 7). `origin/main` only has #150 and #168 (plus your Nov 19 fix
+      `f052463`). Everything from #185 onward is **not on GitHub and not deployed**.
+- [ ] **Merge `claude/task-353-ignore-worktrees`** (1 commit, still not merged). It keeps
+      `.worktrees/` out of vitest, oxlint, the dev watcher and git.
 - Other `claude/*` branches are all merged and can be deleted.
 
-## Matt: apply / deploy (staging first)
+## Database state (Forge #542, Dec 7 2026)
 
-Run from `E:\Coding\TFWebsite_2`. Order matters.
+Checked with read-only SELECTs. "Staging after" = after #542 applied everything to staging.
 
-**Staging** (verified missing on staging today):
+| Item | Production | Staging before | Staging after |
+|---|---|---|---|
+| #150 claims lockdown | yes | yes | yes |
+| #168 security fixes | yes | yes | yes |
+| #223 votes / likes lockdown | **no** (anon can read `votes`) | no | yes |
+| #245 Trending (column, function, hourly cron) | **no** | no | yes |
+| #185 traffic indexes | **no** | no | yes |
+| #422 Contact table + function | **no** | no | yes |
+| #422 `submit-contact-message` Edge Function | **not deployed** | not deployed | deployed |
+| Published expenses (`studio_published_expenses`) | yes | no | yes |
+| #457 launch spike (rush switch, stats cache, rollup) | **no** | yes (old version) | yes |
+| #536 `count_claimable_public_tasks` (Home task count) | **no** | no | yes (4 open tasks) |
+| #467 rush mode auto | **no** | no | yes |
+| Client error timeline (#450) | **no** | no | yes |
+| #466 supporter count | **no** | no | yes |
+| #495 / #535 contribution counts (no draft ideas) | **no** | no | yes (draft checks all 0) |
+| pg_cron / pg_net | on / on | on / on | on / on |
+| Prerequisites (`is_staff`, traffic, scale prep, launch prep, community stats, watchdog) | all present | all present | all present |
 
-```powershell
-supabase link --project-ref qoriotympchrtxhjcfux
-# 1. #370 founder-pay essay text (upserts by slug). It re-adds a public read policy on
-#    founders_thought_likes, so it must run BEFORE the votes lockdown.
-supabase db query --linked -f supabase/sql/supabase_founders_thoughts.sql
-# 2. #223 votes / likes lockdown (staging anon can still read `votes` today)
-supabase db query --linked -f supabase/sql/supabase_votes_likes_lockdown.sql
-# 3. #245 Trending score + hourly pg_cron job (column, function and cron job all missing)
-supabase db query --linked -f supabase/sql/supabase_ideas_trending.sql
-# 4. #185 indexes (both missing; briefly blocks writes on two tables, run outside traffic)
-supabase db query --linked -f supabase/sql/supabase_launch_traffic_indexes.sql
-# 5. #422 Contact (table + function missing; Edge Function not deployed)
-supabase db query --linked -f supabase/sql/supabase_contact_messages.sql
-supabase functions deploy submit-contact-message --no-verify-jwt --project-ref qoriotympchrtxhjcfux
-# optional: supabase secrets set CONTACT_FROM_EMAIL=... --project-ref qoriotympchrtxhjcfux
-# 6. Transparency published expenses (table + RLS; needs is_staff(), already live). Without it
-#    the Financial dashboard's spending list stays empty and the staff "Published expenses"
-#    tool can't save. Place in the full apply order: supabase/sql/README.md step 43d.
-supabase db query --linked -f supabase/sql/supabase_studio_published_expenses.sql
-```
+- **Founders Thoughts (production):** nobody edited the text by hand. Of the 5 essays,
+  `founder-compensation` is the pre-#370 seed (old "family of five" wording) and
+  `why-transparency-matters` is an older seed ("this project" instead of "Together Forge");
+  `supabase_founders_thoughts.sql` updates both to the current text. The other three only differ in
+  line endings. No retired slugs exist, so its `delete` removes nothing. All likes are 0.
+- **Decision Log (production):** the 4 seeded rows are untouched since Aug 24 (`updated_at` =
+  `created_at`). "Studio support builds projects, not founder pay" still has the old "family"
+  wording. `supabase_decision_logs.sql` never overwrites rows, so the new guarded
+  `supabase_decision_log_founder_pay_wording.sql` fixes that one row (applied on staging).
+- **Production secrets:** `RESEND_API_KEY` is **not set** on production (nor on staging), so Contact
+  messages (and concern reports) are stored but not emailed. Set it, plus `CONTACT_FROM_EMAIL` /
+  `REPORTS_FROM_EMAIL` with a verified `@togetherforge.net` sender (see "Email" below).
+- Data the production run will change (counted read-only on Dec 7): contribution counts deletes
+  0 draft credits and adds 0 idea / 0 Showcase credits (45 ledger rows stay); the daily traffic
+  rollup will summarise and delete 155 of 1,393 raw pageviews older than 90 days at its first run.
 
-Then on staging (`npm run dev:staging`): as staff, open `/transparency` → "Staff · Published
-expenses", add and archive a test expense (it shows in the Financial dashboard while published);
-send a Contact message and see it in `/moderator?tab=contact`
-and the contact@ inbox; check Ideas votes / Trending, comment likes, showcase likes, Founders
-Thoughts likes, Open Questions supports. Each SQL file ends with verify queries.
+## Matt: production list (run in this order, outside traffic)
 
-- [ ] Staging Decision Log row "Studio support builds projects, not founder pay" still has the old
-      "family" wording: edit it on `/transparency` as staff ("Staff · Decision logs" button). The seed SQL
-      won't update it (it only seeds an empty table).
+Applied and verified on staging on Dec 7 in exactly this order. Run from `E:\Coding\TFWebsite_2`
+on the latest `main`. Each file is safe to re-run.
 
-**Production** (state unknown, see below), same order:
+**0. Backup first.** Take a manual `pg_dump` of production as in
+`docs/MONITORING_AND_BACKUPS.md` section 5 (and check `pg_restore --list` works). On Pro, also note
+today's daily backup under Database → Backups. The dump is the undo for any data change below.
 
 ```powershell
 supabase link --project-ref lbstantgrrrupzeasndg
-# Only if not applied yet (origin/main already has the site code they need):
-supabase db query --linked -f supabase/sql/supabase_claims_activity_lockdown.sql
-supabase db query --linked -f supabase/sql/supabase_security_audit_fixes.sql
-# Then the same six steps as staging:
-supabase db query --linked -f supabase/sql/supabase_founders_thoughts.sql
-supabase db query --linked -f supabase/sql/supabase_votes_likes_lockdown.sql
-supabase db query --linked -f supabase/sql/supabase_ideas_trending.sql
-supabase db query --linked -f supabase/sql/supabase_launch_traffic_indexes.sql
-supabase db query --linked -f supabase/sql/supabase_contact_messages.sql
-supabase functions deploy submit-contact-message --no-verify-jwt --project-ref lbstantgrrrupzeasndg
-supabase db query --linked -f supabase/sql/supabase_studio_published_expenses.sql
+Get-Content supabase\.temp\project-ref   # must print lbstantgrrrupzeasndg
 ```
 
-**Only now** push `main` (this is the site deploy). Then fix the production Decision Log row the
-same way as on staging.
+| # | Command | What it does | Changes live data? | Undo |
+|---|---|---|---|---|
+| 1 | `supabase db query --linked -f supabase/sql/supabase_founders_thoughts.sql` | Current essay text (#370). Must run before #3: it re-adds a public read policy on `founders_thought_likes` | Yes: rewrites 2 essays' text (see above) | Restore the 2 rows from the dump |
+| 2 | `supabase db query --linked -f supabase/sql/supabase_decision_log_founder_pay_wording.sql` | New founder-pay wording on one Decision Log row (only if still the old text) | Yes: 1 row's body | UPDATE in the file header |
+| 3 | `supabase db query --linked -f supabase/sql/supabase_votes_likes_lockdown.sql` | #223: vote / like rows readable only by owner + staff | No (permissions only). Until `main` is pushed, the old live site may show 0 comment likes / Open Question supports | Re-run `supabase_votes_rls.sql`, `supabase_community_showcase_likes.sql` (re-adds public reads) |
+| 4 | `supabase db query --linked -f supabase/sql/supabase_ideas_trending.sql` | #245: `ideas.trending_score` + hourly cron `tf-idea-trending` | Fills the new column only | `select cron.unschedule('tf-idea-trending');` (site falls back to Newest if the column is dropped) |
+| 5 | `supabase db query --linked -f supabase/sql/supabase_launch_traffic_indexes.sql` | #185: two indexes (blocks writes on 2 tables for under a second) | No | `drop index public.idx_activity_log_user_created, public.idx_open_question_replies_user_hidden;` |
+| 6 | `supabase db query --linked -f supabase/sql/supabase_contact_messages.sql` | #422: `contact_messages` + staff RPC | No (new table) | Leave it (harmless) |
+| 7 | `supabase functions deploy submit-contact-message --no-verify-jwt --project-ref lbstantgrrrupzeasndg` | Contact form backend | No | `supabase functions delete submit-contact-message --project-ref lbstantgrrrupzeasndg` |
+| 8 | `supabase db query --linked -f supabase/sql/supabase_client_error_timeline.sql` | Staff Site errors chart | No (read-only function) | `drop function public.get_client_error_timeline(integer);` |
+| 9 | `supabase db query --linked -f supabase/sql/supabase_public_supporter_count.sql` | #466 Transparency supporter count | No (read-only function) | `drop function public.get_public_studio_supporter_count();` |
+| 10 | `supabase db query --linked -f supabase/sql/supabase_contribution_counts.sql` | #495/#535: one Contributions list + stored totals, triggers on the ledger and donations | Yes in principle (deletes draft-idea credits, backfills idea/Showcase credits); on Dec 7 that is 0 rows each. Fills `profile_contribution_counts` | Drop the 5 triggers in the file; restore `project_contributions` from the dump if needed |
+| 11 | `supabase db query --linked -f supabase/sql/supabase_launch_spike.sql` | #457 + #536: rush switch, adaptive heartbeat, Home stats cache with `open_tasks` (cron every minute), daily pageview rollup | Yes: from 03:17 UTC daily, raw pageviews older than 90 days are summarised into daily tables then deleted (155 rows today) | `select cron.unschedule('tf-traffic-rollup'); select cron.unschedule('tf-community-stats');` |
+| 12 | `supabase db query --linked -f supabase/sql/supabase_rush_mode_auto.sql` | #467: Auto / On / Off rush mode, Discord alerts, `rush_mode_events`. **Must run after #11** (re-running #11 alone overwrites the heartbeat with the older version; then run #12 again) | Adds settings columns (default Auto) | `select public.rush_mode_set_control('off', null); select cron.unschedule('tf-rush-mode-check');` |
+
+Then check (each should match staging): `select public.get_public_community_stats();` has
+`open_tasks`; `select jobname from cron.job;` lists `tf-community-stats`, `tf-idea-trending`,
+`tf-rush-mode-check`, `tf-traffic-rollup`, `tf-watchdog`, `tf-watchdog-daily`; the verify queries
+at the end of files 3, 4, 5, 6, 10 and 11 (file 10's draft checks must return 0).
+
+**13. Then push `main`** (the site deploy). Then set `RESEND_API_KEY` (+ `CONTACT_FROM_EMAIL`) on
+production so Contact messages are emailed, and send one test message.
+
+Finally relink the repo to staging: `supabase link --project-ref qoriotympchrtxhjcfux`.
 
 ## Matt: decide / check
 
-- [ ] **Production state.** My read-only existence check on production was blocked by the
-      permission system, so I don't know which SQL is applied there. Quick check in the production
-      SQL Editor:
-      ```sql
-      select to_regprocedure('public.get_task_claim_private_details(uuid[])') is not null as s150,
-             exists(select 1 from pg_proc where proname = 'claim_auto_release_caller_trusted') as s168,
-             exists(select 1 from pg_proc where proname = 'get_comment_like_counts') as s223,
-             exists(select 1 from pg_proc where proname = 'refresh_idea_trending_scores') as s245,
-             to_regclass('public.contact_messages') is not null as s422;
-      ```
 - [ ] #168 manual steps (not visible from the repo): Turnstile keys (Vercel `VITE_TURNSTILE_SITE_KEY`,
       `TURNSTILE_SECRET_KEY` secret on both projects, Auth → CAPTCHA); look for past abuse (AI token
       `award`/`adjustment` rows, Completed claims with no reviewer, restrictions by non-staff);
