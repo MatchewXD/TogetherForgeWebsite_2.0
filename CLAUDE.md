@@ -243,7 +243,12 @@ schema snapshot and is out of date; trust `supabase/sql` instead.
   Draft ideas are private: they never appear in the list, the total or /contributors/all (same
   `lower(coalesce(status, '')) <> 'draft'` test as the ideas read policy).
 - **Home stats:** `get_public_community_stats` reads a one-row cache refreshed every minute by
-  pg_cron (`supabase_launch_spike.sql`); the client also keeps it 60 s per tab.
+  pg_cron (`supabase_launch_spike.sql`); the client also keeps it 60 s per tab. Its `open_tasks`
+  (claimable public tasks, `count_claimable_public_tasks()`) feeds Home › Happening now.
+- **Home feed:** `communityStatsService.getHomeFeed` loads Recent Activity plus the Happening now
+  newest idea (from the same ideas read) and current poll or open question (one or two small
+  reads; none in rush mode), once per page view, kept 60 s per tab. No polling or Realtime.
+  Row copy and fallbacks: `utils/happeningNow.js`.
 - **Project ideas:** `getIdeasForProject` falls back to the newest `PROJECT_IDEAS_FALLBACK_LIMIT`
   project-linked ideas when the exact filter is empty; never scan the whole `ideas` table.
 - **Edge Function cold starts:** `ai-token-status` showed multi-second tails in the staging load

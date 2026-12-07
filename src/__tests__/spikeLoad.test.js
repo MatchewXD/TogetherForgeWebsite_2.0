@@ -56,6 +56,10 @@ describe('page request mixes', () => {
     expect(pageRequests('home', ctx).some((r) => r.path === '/rpc/get_public_community_stats')).toBe(true);
     expect(pageRequests('home', ctx, { cachedStats: true }).some((r) => r.path === '/rpc/get_public_community_stats')).toBe(false);
   });
+  it('Home reads one open question for Happening now; a cached tab reads nothing', () => {
+    expect(pageRequests('home', ctx).filter((r) => r.path.startsWith('/open_questions'))).toHaveLength(1);
+    expect(pageRequests('home', ctx, { cachedStats: true })).toEqual([]);
+  });
   it('Get Involved has no data calls; the hub has the board calls', () => {
     expect(pageRequests('getInvolved', ctx)).toEqual([]);
     expect(pageRequests('tether', ctx).length).toBeGreaterThan(5);

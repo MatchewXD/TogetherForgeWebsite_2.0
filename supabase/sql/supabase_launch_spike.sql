@@ -24,6 +24,10 @@
 --      refreshed every minute by pg_cron ('tf-community-stats'). If the job
 --      is not running, the first caller after 2 minutes recomputes it (one
 --      caller at a time).
+--      The payload also carries open_tasks (Forge #536): public tasks a
+--      visitor can claim right now (count_claimable_public_tasks), shown in
+--      Home > Happening now. Re-run this file to add it; until then Home
+--      shows a "See the task boards" link instead.
 --   6. set_site_spike_mode(boolean) / get_site_load_settings(): staff only.
 --
 -- Requires: supabase_traffic.sql, supabase_scale_prep.sql,
@@ -564,6 +568,59 @@ alter table public.public_community_stats_cache enable row level security;
 revoke all on table public.public_community_stats_cache from public, anon, authenticated;
 grant all on table public.public_community_stats_cache to postgres, service_role;
 
+-- Tasks a visitor could claim right now (Forge #536), the same rules as
+-- claim_task (supabase_task_staff_only.sql) and the board: public board (not
+-- staging), not archived, not Staff Only, ToDo, not an epic, no open
+-- sub-tasks, no active or pending claim, and not waiting on an unfinished
+-- "Blocked by" task (unless staff set the dependency override). Internal:
+-- only read through the cached stats payload. null if a column is missing.
+create or replace function public.count_claimable_public_tasks()
+returns integer
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_count integer;
+begin
+  select count(*)::integer into v_count
+  from public.tasks t
+  where coalesce(t.board_scope, 'public') = 'public'
+    and t.archived_at is null
+    and not coalesce(t.staff_only, false)
+    and t.status = 'ToDo'
+    and t.parent_task_id is not null
+    and not exists (
+      select 1 from public.tasks c
+      where c.parent_task_id = t.id
+        and c.archived_at is null
+    )
+    and not exists (
+      select 1 from public.task_claims k
+      where k.task_id = t.id
+        and k.status in ('Active', 'PendingReview')
+    )
+    and (
+      coalesce(t.dependency_override, false)
+      or not exists (
+        select 1
+        from public.task_dependencies d
+        join public.tasks b on b.id = d.blocks_on_task_id
+        where d.task_id = t.id
+          and b.status is distinct from 'Completed'
+      )
+    );
+  return coalesce(v_count, 0);
+exception
+  when undefined_table or undefined_column then
+    return null;
+end;
+$$;
+
+revoke all on function public.count_claimable_public_tasks() from public, anon, authenticated;
+grant execute on function public.count_claimable_public_tasks() to service_role;
+
 -- The counting itself (same rules as supabase_community_stats.sql). Internal.
 create or replace function public.compute_public_community_stats()
 returns json
@@ -577,6 +634,7 @@ declare
   v_ideas integer := 0;
   v_supporters integer := 0;
   v_tasks integer := 0;
+  v_open integer := null;
 begin
   begin
     select count(*)::integer into v_members from public.profiles;
@@ -639,11 +697,18 @@ begin
       end;
   end;
 
+  begin
+    v_open := public.count_claimable_public_tasks();
+  exception
+    when others then v_open := null;
+  end;
+
   return json_build_object(
     'members', coalesce(v_members, 0),
     'ideas_submitted', coalesce(v_ideas, 0),
     'supporters', coalesce(v_supporters, 0),
-    'tasks_completed', coalesce(v_tasks, 0)
+    'tasks_completed', coalesce(v_tasks, 0),
+    'open_tasks', v_open
   );
 end;
 $$;
@@ -706,7 +771,7 @@ $$;
 grant execute on function public.get_public_community_stats() to anon, authenticated, service_role;
 
 comment on function public.get_public_community_stats() is
-  'Home Community Pulse: members, submitted ideas, unique supporters, completed tasks. Cached up to 60 s (tf-community-stats).';
+  'Home Community Pulse: members, submitted ideas, unique supporters, completed tasks, claimable open tasks. Cached up to 60 s (tf-community-stats).';
 
 select cron.schedule(
   'tf-community-stats',
@@ -776,6 +841,9 @@ notify pgrst, 'reload schema';
 -- select jobname, schedule, active from cron.job where jobname in ('tf-traffic-rollup', 'tf-community-stats');
 -- select public.get_public_community_stats();
 -- select refreshed_at from public.public_community_stats_cache;
+-- select public.count_claimable_public_tasks();                                  -- Home > Happening now
+-- select payload->>'open_tasks' from public.public_community_stats_cache;        -- same number
+-- select has_function_privilege('anon', 'public.count_claimable_public_tasks()', 'execute');     -- false
 -- -- anon must not be able to flip the switch or run the internals:
 -- select has_function_privilege('anon', 'public.set_site_spike_mode(boolean)', 'execute');        -- false
 -- select has_function_privilege('anon', 'public.rollup_traffic_pageviews(integer)', 'execute');  -- false

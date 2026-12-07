@@ -17,7 +17,6 @@ import {
   Sparkles,
   Eye,
   Shield,
-  Globe,
   Youtube,
   Lightbulb,
   MessageSquare,
@@ -39,14 +38,17 @@ import ScrollProgress, {
 } from '../components/ScrollProgress';
 import {
   getHomeCommunityStats,
-  getHomeRecentActivity,
+  getHomeFeed,
 } from '../services/communityStatsService';
+import HappeningNowCard from '../components/home/HappeningNowCard';
+import { buildHappeningNowRows } from '../utils/happeningNow';
+import { arePollsEnabled } from '../constants/pollsEnabled';
+import { isSpikeMode } from '../utils/siteLoadMode';
 import {
   DISCORD_URL,
   DISCORD_LABELS,
   YOUTUBE_URL,
 } from '../constants/communityLinks';
-import DiscordLink from '../components/ui/DiscordLink';
 import XLink from '../components/ui/XLink';
 import BannerImage from '../components/ui/BannerImage';
 
@@ -174,57 +176,69 @@ function formatPulseValue(value) {
   return n.toLocaleString('en-US');
 }
 
+const EMPTY_HAPPENING = {
+  openTasks: null,
+  newestIdea: null,
+  ideasLoaded: false,
+  current: null,
+};
+
 const INTRO_VIDEO_URL = YOUTUBE_URL;
 
 const HomePage = () => {
   const [communityStats, setCommunityStats] = useState(EMPTY_STATS);
   const [statsLoading, setStatsLoading] = useState(true);
   const [recentActivity, setRecentActivity] = useState([]);
-  const [activityLoading, setActivityLoading] = useState(true);
+  const [feedLoading, setFeedLoading] = useState(true);
+  const [happening, setHappening] = useState(EMPTY_HAPPENING);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setStatsLoading(true);
-      setActivityLoading(true);
-      try {
-        const [live, feed] = await Promise.all([
-          getHomeCommunityStats(),
-          getHomeRecentActivity({ limit: 6 }).catch((err) => {
-            console.warn('[HomePage] activity failed:', err);
-            return [];
-          }),
-        ]);
-        if (!cancelled && live) {
-          setCommunityStats({
-            members: live.members ?? 0,
-            ideasSubmitted: live.ideasSubmitted ?? 0,
-            supporters: live.supporters ?? 0,
-            tasksCompleted: live.tasksCompleted ?? 0,
-          });
-        }
-        if (!cancelled) {
-          setRecentActivity(Array.isArray(feed) ? feed : []);
-        }
-      } catch (err) {
-        console.warn('[HomePage] community stats failed:', err);
-        if (!cancelled) {
-          setCommunityStats(EMPTY_STATS);
-          setRecentActivity([]);
-        }
-      } finally {
-        if (!cancelled) {
-          setStatsLoading(false);
-          setActivityLoading(false);
-        }
-      }
+      setFeedLoading(true);
+      // Both reads fail open: a failed read never breaks Home.
+      const [live, feed] = await Promise.all([
+        getHomeCommunityStats().catch((err) => {
+          console.warn('[HomePage] community stats failed:', err);
+          return null;
+        }),
+        getHomeFeed({
+          limit: 6,
+          pollsEnabled: arePollsEnabled(),
+          spike: isSpikeMode(),
+        }).catch((err) => {
+          console.warn('[HomePage] activity failed:', err);
+          return null;
+        }),
+      ]);
+      if (cancelled) return;
+      setCommunityStats(
+        live
+          ? {
+              members: live.members ?? 0,
+              ideasSubmitted: live.ideasSubmitted ?? 0,
+              supporters: live.supporters ?? 0,
+              tasksCompleted: live.tasksCompleted ?? 0,
+            }
+          : EMPTY_STATS
+      );
+      setRecentActivity(Array.isArray(feed?.activity) ? feed.activity : []);
+      setHappening({
+        openTasks: live?.openTasks ?? null,
+        newestIdea: feed?.newestIdea ?? null,
+        ideasLoaded: Boolean(feed?.ideasLoaded),
+        current: feed?.current ?? null,
+      });
+      setStatsLoading(false);
+      setFeedLoading(false);
     })();
     return () => {
       cancelled = true;
     };
   }, []);
 
-
+  const happeningRows = buildHappeningNowRows(happening);
 
   return (
     <div className="home-page bg-cyber-bg text-text-primary">
@@ -735,15 +749,10 @@ const HomePage = () => {
               className="home-activity-panel lg:col-span-3 bg-cyber-card/80"
               glow={false}
             >
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-mono text-xs tracking-widest uppercase text-neon-cyan">
-                  Recent Activity
-                </h3>
-                {!activityLoading && recentActivity.length > 0 ? (
-                  <Badge variant="default">Live</Badge>
-                ) : null}
-              </div>
-              {activityLoading ? (
+              <h3 className="font-mono text-xs tracking-widest uppercase text-neon-cyan mb-3">
+                Recent Activity
+              </h3>
+              {feedLoading ? (
                 <p className="text-sm text-text-muted py-4">Loading activity…</p>
               ) : recentActivity.length === 0 ? (
                 <p className="text-sm text-text-muted py-4">
@@ -760,47 +769,7 @@ const HomePage = () => {
               )}
             </Card>
 
-            <Card className="home-promo-panel lg:col-span-2 flex flex-col justify-between bg-cyber-card/80 border-neon-cyan/25">
-              <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <Globe className="w-4 h-4 text-neon-cyan" />
-                  <h3 className="font-mono text-xs tracking-widest uppercase text-white">
-                    Open the Forge
-                  </h3>
-                </div>
-                <p className="text-text-secondary text-sm leading-relaxed mb-5">
-                  Claim tasks, ship wins, or hang on Discord. Every skill level
-                  welcome.
-                </p>
-                <ul className="space-y-2 text-sm text-text-muted mb-6">
-                  <li className="flex items-center gap-2">
-                    <Eye className="w-3.5 h-3.5 text-semantic-success shrink-0" />
-                    Transparent progress &amp; credit
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Hammer className="w-3.5 h-3.5 text-neon-cyan shrink-0" />
-                    Clear task ownership
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Users className="w-3.5 h-3.5 text-semantic-achievement shrink-0" />
-                    Streamers, gamers &amp; builders
-                  </li>
-                </ul>
-              </div>
-              <div className="flex flex-col gap-2">
-                <Button
-                  className="w-full gap-2 home-hero-cta-primary"
-                  to="/get-involved"
-                >
-                  Join the work <ArrowRight className="w-4 h-4" />
-                </Button>
-                <DiscordLink
-                  variant="button"
-                  labelKey="join"
-                  className="w-full"
-                />
-              </div>
-            </Card>
+            <HappeningNowCard rows={happeningRows} loading={feedLoading} />
           </div>
           <SectionContinueCue />
         </div>
